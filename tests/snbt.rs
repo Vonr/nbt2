@@ -44,3 +44,14 @@ fn big_data() {
 
     assert!(parser.parse(input).is_ok())
 }
+
+#[test]
+fn weird_numbers() {
+    let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
+
+    assert_eq!(parser.parse("0x1f"), Ok(OwnedTag::Int(0x1f)));
+    assert_eq!(parser.parse("0x80UB"), Ok(OwnedTag::Byte(-128)));
+    assert_eq!(parser.parse("0X23l"), Ok(OwnedTag::Long(35)));
+    assert_eq!(parser.parse("0XFBA"), Ok(OwnedTag::Int(4026)));
+    assert_eq!(parser.parse("0B11S"), Ok(OwnedTag::Short(3)));
+}
