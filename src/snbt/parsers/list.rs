@@ -56,34 +56,83 @@ pub fn list_parser<'s>(
                 };
 
                 compounds.push(elem.wrap());
-            } else if let OwnedList::End(ref mut ends) = elements {
-                match elem {
-                    OwnedTag::Byte(v) => elements = OwnedList::Byte(vec![v]),
-                    OwnedTag::Short(v) => elements = OwnedList::Short(vec![v]),
-                    OwnedTag::Int(v) => elements = OwnedList::Int(vec![v]),
-                    OwnedTag::Long(v) => elements = OwnedList::Long(vec![v]),
-                    OwnedTag::Float(v) => elements = OwnedList::Float(vec![v]),
-                    OwnedTag::Double(v) => elements = OwnedList::Double(vec![v]),
-                    OwnedTag::ByteArray(v) => elements = OwnedList::ByteArray(vec![v]),
-                    OwnedTag::String(v) => elements = OwnedList::String(vec![v]),
-                    OwnedTag::List(v) => elements = OwnedList::List(vec![v]),
-                    OwnedTag::Compound(v) => elements = OwnedList::Compound(vec![v]),
-                    OwnedTag::IntArray(v) => elements = OwnedList::IntArray(vec![v]),
-                    OwnedTag::LongArray(v) => elements = OwnedList::LongArray(vec![v]),
-                    OwnedTag::End => ends.push(()),
+            } else {
+                match (&mut elements, elem) {
+                    (OwnedList::End(list), OwnedTag::End) => list.push(()),
+                    (OwnedList::End(_), OwnedTag::Byte(v)) => elements = OwnedList::Byte(vec![v]),
+                    (OwnedList::End(_), OwnedTag::Short(v)) => elements = OwnedList::Short(vec![v]),
+                    (OwnedList::End(_), OwnedTag::Int(v)) => elements = OwnedList::Int(vec![v]),
+                    (OwnedList::End(_), OwnedTag::Long(v)) => elements = OwnedList::Long(vec![v]),
+                    (OwnedList::End(_), OwnedTag::Float(v)) => elements = OwnedList::Float(vec![v]),
+                    (OwnedList::End(_), OwnedTag::Double(v)) => {
+                        elements = OwnedList::Double(vec![v])
+                    }
+                    (OwnedList::End(_), OwnedTag::ByteArray(v)) => {
+                        elements = OwnedList::ByteArray(vec![v])
+                    }
+                    (OwnedList::End(_), OwnedTag::String(v)) => {
+                        elements = OwnedList::String(vec![v])
+                    }
+                    (OwnedList::End(_), OwnedTag::List(v)) => elements = OwnedList::List(vec![v]),
+                    (OwnedList::End(_), OwnedTag::Compound(v)) => {
+                        elements = OwnedList::Compound(vec![v])
+                    }
+                    (OwnedList::End(_), OwnedTag::IntArray(v)) => {
+                        elements = OwnedList::IntArray(vec![v])
+                    }
+                    (OwnedList::End(_), OwnedTag::LongArray(v)) => {
+                        elements = OwnedList::LongArray(vec![v])
+                    }
+                    (OwnedList::Byte(list), OwnedTag::Byte(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::Short(list), OwnedTag::Short(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::Int(list), OwnedTag::Int(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::Long(list), OwnedTag::Long(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::Float(list), OwnedTag::Float(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::Double(list), OwnedTag::Double(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::ByteArray(list), OwnedTag::ByteArray(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::String(list), OwnedTag::String(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::List(list), OwnedTag::List(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::Compound(list), OwnedTag::Compound(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::IntArray(list), OwnedTag::IntArray(v)) => {
+                        list.push(v);
+                    }
+                    (OwnedList::LongArray(list), OwnedTag::LongArray(v)) => {
+                        list.push(v);
+                    }
+                    (_, elem) => {
+                        if !options.heterogeneous_lists {
+                            let mut e = ContextError::from_input(input);
+                            e.push(StrContext::Label(
+                                "type (support for heterogeneous lists not enabled)",
+                            ));
+                            return Err(e);
+                        }
+                        heterogeneous = true;
+                        let mut new_elements = elements.into_heterogeneous();
+                        new_elements.push(elem.wrap());
+                        elements = new_elements.into();
+                    }
                 }
-            } else if elements.tag() != elem.tag() {
-                if !options.heterogeneous_lists {
-                    let mut e = ContextError::from_input(input);
-                    e.push(StrContext::Label(
-                        "type (support for heterogeneous lists not enabled)",
-                    ));
-                    return Err(e);
-                }
-                heterogeneous = true;
-                let mut new_elements = elements.into_heterogeneous();
-                new_elements.push(elem.wrap());
-                elements = new_elements.into();
             }
 
             ws.parse_next(input)?;

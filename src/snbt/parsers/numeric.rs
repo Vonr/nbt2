@@ -3,6 +3,7 @@
 use std::{borrow::Cow, fmt::Display};
 
 use winnow::{
+    ascii::Caseless,
     combinator::*,
     error::{ContextError, FromExternalError, StrContext},
     prelude::*,
@@ -26,7 +27,7 @@ use crate::{
 ///
 /// let mut parser = byte_parser(SnbtDecodeOptions::JAVA_1_21_5, false);
 /// assert_eq!(parser.parse("true"), Ok(1));
-/// assert_eq!(parser.parse("false"), Ok(0));
+/// assert_eq!(parser.parse("fAlsE"), Ok(0));
 /// assert!(parser.parse("B").is_err());
 /// assert!(parser.parse("256b").is_err());
 ///
@@ -49,9 +50,9 @@ pub fn byte_parser<'s>(
     in_array: bool,
 ) -> impl Parser<&'s str, i8, ContextError> {
     move |input: &mut &'s str| {
-        if opt("true").parse_next(input)?.is_some() {
+        if opt(Caseless("true")).parse_next(input)?.is_some() {
             return Ok(1);
-        } else if opt("false").parse_next(input)?.is_some() {
+        } else if opt(Caseless("false")).parse_next(input)?.is_some() {
             return Ok(0);
         }
 
@@ -137,6 +138,10 @@ pub fn short_parser<'s>(
             }
         };
 
+        if radix == 0 {
+            return Ok(0);
+        }
+
         if !is_unsigned && is_negative {
             u16::from_str_radix(&digits, radix)
                 .map(|v| {
@@ -194,6 +199,10 @@ pub fn int_parser<'s>(
             .parse_next(input)?,
             _ => integer_inner(options, Requirement::Optional(('i', 'I'))).parse_next(input)?,
         };
+
+        if radix == 0 {
+            return Ok(0);
+        }
 
         if !is_unsigned && is_negative {
             u32::from_str_radix(&digits, radix)
@@ -260,6 +269,10 @@ pub fn long_parser<'s>(
             }
         };
 
+        if radix == 0 {
+            return Ok(0);
+        }
+
         if !is_unsigned && is_negative {
             u64::from_str_radix(&digits, radix)
                 .map(|v| {
@@ -310,9 +323,9 @@ pub fn integral_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Integral, ContextError> {
     move |input: &mut &'s str| {
-        if opt("true").parse_next(input)?.is_some() {
+        if opt(Caseless("true")).parse_next(input)?.is_some() {
             return Ok(Integral::Byte(1));
-        } else if opt("false").parse_next(input)?.is_some() {
+        } else if opt(Caseless("false")).parse_next(input)?.is_some() {
             return Ok(Integral::Byte(0));
         }
 

@@ -136,27 +136,15 @@ fn escape_sequence_parser<'s>(
             'r' if extended => Ok('\r'),
             's' if extended => Ok(' '),
             't' if extended => Ok('\t'),
-            'x' if extended => delimited(
-                '{',
-                hex_as_char::<2>
-                    .context(StrContext::Expected("exactly 2 hexadecimal digits".into())),
-                '}',
-            )
-            .parse_next(input),
-            'u' if extended => delimited(
-                '{',
-                hex_as_char::<4>
-                    .context(StrContext::Expected("exactly 4 hexadecimal digits".into())),
-                '}',
-            )
-            .parse_next(input),
-            'U' if extended => delimited(
-                '{',
-                hex_as_char::<8>
-                    .context(StrContext::Expected("exactly 8 hexadecimal digits".into())),
-                '}',
-            )
-            .parse_next(input),
+            'x' if extended => hex_as_char::<2>
+                .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
+                .parse_next(input),
+            'u' if extended => hex_as_char::<4>
+                .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
+                .parse_next(input),
+            'U' if extended => hex_as_char::<8>
+                .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
+                .parse_next(input),
             'N' if extended => delimited('{', parse_unicode_name, '}').parse_next(input),
             _ => Err(ParserError::from_input(input)),
         }
@@ -196,14 +184,14 @@ mod tests {
     fn test_escapes() {
         let mut parser = escape_sequence_parser(SnbtDecodeOptions::JAVA_1_21_5);
 
-        assert_eq!(parser.parse("x{0A}"), Ok('\n'));
-        assert_eq!(parser.parse("u{2603}"), Ok('☃'));
-        assert_eq!(parser.parse("U{00002603}"), Ok('☃'));
+        assert_eq!(parser.parse("x0A"), Ok('\n'));
+        assert_eq!(parser.parse("u2603"), Ok('☃'));
+        assert_eq!(parser.parse("U00002603"), Ok('☃'));
         assert_eq!(parser.parse("N{Snowman}"), Ok('☃'));
 
-        assert!(parser.parse("x{000A}").is_err());
-        assert!(parser.parse("u{0A}").is_err());
-        assert!(parser.parse("U{}").is_err());
+        assert!(parser.parse("x000A").is_err());
+        assert!(parser.parse("u0A").is_err());
+        assert!(parser.parse("U").is_err());
         assert!(parser.parse("N{Fake Emoji}").is_err());
     }
 }
