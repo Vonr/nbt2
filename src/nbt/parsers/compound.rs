@@ -28,13 +28,13 @@ use crate::{
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::compound::compound_parser;
+/// # use ::nbt2::nbt::parsers::compound_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = compound_parser(NbtDecodeOptions::JAVA_1_21_5, false);
 ///
 /// let result = parser.parse(&[
-///     TagType::Byte as u8, // Value Type,
+///     TagType::Byte as u8, // Value Type
 ///     0, 4, // Key length, unsigned, big endian
 ///     b'b', b'y', b't', b'e', // Key
 ///     10, // Value
@@ -76,14 +76,19 @@ pub fn compound_parser<'s>(
 
         let mut hetero = false;
 
-        // loop until TagType::End
-        while !matches!(input.peek_token(), Some(0)) {
+        loop {
             let tag = any
                 .try_map(|b| TagType::try_from_options(b, options))
                 .parse_next(input)?;
+
+            if tag == TagType::End {
+                break;
+            }
+
             let key = string_parser(options)
                 .verify(|s: &str| (options.heterogeneous_lists && in_list) || !s.is_empty())
                 .parse_next(input)?;
+
             let value = match tag {
                 TagType::Byte => numeric::byte_parser(options)
                     .map(OwnedTag::Byte)
@@ -168,12 +173,127 @@ pub fn compound_parser<'s>(
             contents.push((key, value));
         }
 
-        any.parse_next(input)?;
-
         if options.deduplicate_compounds {
             deduplicate_compound(&mut contents);
         }
 
         Ok(contents)
+    }
+}
+
+/// Parses a root NBT compound.
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::nbt::parsers::root_compound_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = root_compound_parser(NbtDecodeOptions::JAVA_1_21_5);
+///
+/// let (name, result) = parser.parse(&[
+///     TagType::Compound as u8, // Header
+///     0, 0, // Root name length, big endian
+///     // Root name (empty)
+///
+///     TagType::Byte as u8, // Value Type
+///     0, 4, // Key length, unsigned, big endian
+///     b'b', b'y', b't', b'e', // Key
+///     10, // Value
+///
+///     TagType::Int as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'i', b'n', b't', // Key
+///     0, 0, 0, 20, // Value, big endian
+///
+///     TagType::ByteArray as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'b', b'a', b'r', // Key
+///     0, 0, 0, 4, // Byte array length
+///     1, 2, 3, 4, // Byte array elements
+///
+///     TagType::End as u8, // Terminator
+/// ]).unwrap();
+///
+/// assert!(name.is_empty());
+///
+/// let mut iter = result.into_iter();
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(k == "byte");
+/// assert!(v == OwnedTag::Byte(10_i8));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(k == "int");
+/// assert!(v == OwnedTag::Int(20_i32));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(k == "bar");
+/// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
+/// ```
+pub fn root_compound_parser<'s>(
+    options: NbtDecodeOptions,
+) -> impl Parser<&'s [u8], (Cow<'s, str>, Vec<(Cow<'s, str>, CowTag<'s>)>), ContextError> {
+    move |input: &mut &'s [u8]| {
+        (TagType::Compound as u8).parse_next(input)?;
+        let key = string_parser(options).parse_next(input)?;
+        let values = compound_parser(options, false).parse_next(input)?;
+
+        Ok((key, values))
+    }
+}
+
+/// Parses an unnamed NBT compound such as those encoded for Java's networking.
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::nbt::parsers::unnamed_compound_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = unnamed_compound_parser(NbtDecodeOptions::JAVA_1_21_5);
+///
+/// let result = parser.parse(&[
+///     TagType::Compound as u8, // Header
+///
+///     TagType::Byte as u8, // Value Type
+///     0, 4, // Key length, unsigned, big endian
+///     b'b', b'y', b't', b'e', // Key
+///     10, // Value
+///
+///     TagType::Int as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'i', b'n', b't', // Key
+///     0, 0, 0, 20, // Value, big endian
+///
+///     TagType::ByteArray as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'b', b'a', b'r', // Key
+///     0, 0, 0, 4, // Byte array length
+///     1, 2, 3, 4, // Byte array elements
+///
+///     TagType::End as u8, // Terminator
+/// ]).unwrap();
+///
+/// let mut iter = result.into_iter();
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(k == "byte");
+/// assert!(v == OwnedTag::Byte(10_i8));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(k == "int");
+/// assert!(v == OwnedTag::Int(20_i32));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(k == "bar");
+/// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
+/// ```
+pub fn unnamed_compound_parser<'s>(
+    options: NbtDecodeOptions,
+) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
+    move |input: &mut &'s [u8]| {
+        (TagType::Compound as u8).parse_next(input)?;
+        compound_parser(options, false).parse_next(input)
     }
 }

@@ -8,16 +8,6 @@ use winnow::token::*;
 
 use crate::OwnedTag;
 use crate::snbt::SnbtDecodeOptions;
-use crate::snbt::parsers::arrays::byte_array_parser;
-use crate::snbt::parsers::arrays::int_array_parser;
-use crate::snbt::parsers::arrays::long_array_parser;
-use crate::snbt::parsers::compound::compound_parser;
-use crate::snbt::parsers::list::list_parser;
-use crate::snbt::parsers::numeric::floating_parser;
-use crate::snbt::parsers::numeric::integral_parser;
-use crate::snbt::parsers::operators::bool_operator_parser;
-use crate::snbt::parsers::operators::uuid_operator_parser;
-use crate::snbt::parsers::strings::string_parser;
 
 pub mod arrays;
 pub mod compound;
@@ -25,6 +15,16 @@ pub mod list;
 pub mod numeric;
 pub mod operators;
 pub mod strings;
+
+pub use arrays::{byte_array_parser, int_array_parser, long_array_parser};
+pub use compound::compound_parser;
+pub use list::list_parser;
+pub use numeric::{
+    byte_parser, double_parser, float_parser, floating_parser, int_parser, integral_parser,
+    long_parser, short_parser,
+};
+pub use operators::{bool_operator_parser, uuid_operator_parser};
+pub use strings::{quoted_string_parser, string_parser, unquoted_string_parser};
 
 /// Parses an SNBT tag.
 ///

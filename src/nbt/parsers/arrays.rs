@@ -15,7 +15,7 @@ use crate::nbt::{NbtDecodeOptions, parsers::numeric::int_parser};
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::arrays::byte_array_parser;
+/// # use ::nbt2::nbt::parsers::byte_array_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = byte_array_parser(NbtDecodeOptions::JAVA_1_21_5, None);
@@ -80,7 +80,7 @@ pub(crate) fn short_array_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::arrays::int_array_parser;
+/// # use ::nbt2::nbt::parsers::int_array_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = int_array_parser(NbtDecodeOptions::JAVA_1_21_5, None);
@@ -133,7 +133,7 @@ pub fn int_array_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::arrays::long_array_parser;
+/// # use ::nbt2::nbt::parsers::long_array_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = long_array_parser(NbtDecodeOptions::JAVA_1_21_5, None);
@@ -226,7 +226,7 @@ mod tests {
     #[test]
     fn short_array_test() {
         use crate::NbtDecodeOptions;
-        use crate::nbt::parsers::arrays::short_array_parser;
+        use crate::nbt::parsers::short_array_parser;
         use crate::winnow::Parser;
 
         let mut parser = short_array_parser(NbtDecodeOptions::JAVA_1_21_5, 3);

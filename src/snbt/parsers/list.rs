@@ -18,7 +18,7 @@ use crate::{
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::list::list_parser;
+/// # use ::nbt2::snbt::parsers::list_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = list_parser(SnbtDecodeOptions::JAVA_1_21_5);

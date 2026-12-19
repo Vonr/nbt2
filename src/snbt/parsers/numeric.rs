@@ -21,7 +21,7 @@ use crate::{
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::byte_parser;
+/// # use ::nbt2::snbt::parsers::byte_parser;
 /// use ::nbt2::prelude::*;
 /// use ::std::fmt::Write;
 ///
@@ -94,7 +94,7 @@ pub fn byte_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::short_parser;
+/// # use ::nbt2::snbt::parsers::short_parser;
 /// use ::nbt2::prelude::*;
 /// use ::std::fmt::Write;
 ///
@@ -168,7 +168,7 @@ pub fn short_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::int_parser;
+/// # use ::nbt2::snbt::parsers::int_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = int_parser(SnbtDecodeOptions::JAVA_1_21_5, false);
@@ -230,7 +230,7 @@ pub fn int_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::long_parser;
+/// # use ::nbt2::snbt::parsers::long_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = long_parser(SnbtDecodeOptions::JAVA_1_21_5, false);
@@ -302,7 +302,7 @@ pub fn long_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::integral_parser;
+/// # use ::nbt2::snbt::parsers::integral_parser;
 /// use ::nbt2::prelude::*;
 /// use ::std::fmt::Write;
 ///
@@ -572,7 +572,7 @@ pub(crate) fn integer_inner<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::double_parser;
+/// # use ::nbt2::snbt::parsers::double_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = double_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -643,7 +643,7 @@ pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::float_parser;
+/// # use ::nbt2::snbt::parsers::float_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = float_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -708,7 +708,7 @@ pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32,
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::numeric::floating_parser;
+/// # use ::nbt2::snbt::parsers::floating_parser;
 /// use ::nbt2::prelude::*;
 /// use ::nbt2::numeric::Float;
 ///

@@ -15,7 +15,7 @@ use crate::nbt::{NbtDecodeOptions, parsers::numeric::short_parser};
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::string::string_parser;
+/// # use ::nbt2::nbt::parsers::string_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = string_parser(NbtDecodeOptions::JAVA_1_21_5);

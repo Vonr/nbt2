@@ -12,7 +12,7 @@ use crate::nbt::parsers::bytes;
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::numeric::byte_parser;
+/// # use ::nbt2::nbt::parsers::byte_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// for n in i8::MIN..=i8::MAX {
@@ -30,7 +30,7 @@ pub fn byte_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i8, C
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::numeric::short_parser;
+/// # use ::nbt2::nbt::parsers::short_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// for n in i16::MIN..=i16::MAX {
@@ -54,7 +54,7 @@ pub fn short_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i16,
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::numeric::int_parser;
+/// # use ::nbt2::nbt::parsers::int_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// for n in (i32::MIN..=i32::MAX).step_by(u16::MAX.into()) {
@@ -78,7 +78,7 @@ pub fn int_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i32, C
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::numeric::long_parser;
+/// # use ::nbt2::nbt::parsers::long_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// for n in (i64::MIN..=i64::MAX).step_by((1_u64 << 48) as usize) {
@@ -102,7 +102,7 @@ pub fn long_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i64, 
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::numeric::float_parser;
+/// # use ::nbt2::nbt::parsers::float_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// for n in (i32::MIN..=i32::MAX).step_by(1 << 16) {
@@ -130,7 +130,7 @@ pub fn float_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f32,
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::numeric::double_parser;
+/// # use ::nbt2::nbt::parsers::double_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// for n in (i64::MIN..=i64::MAX).step_by((1_u64 << 48) as usize) {

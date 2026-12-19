@@ -36,3 +36,11 @@ fn adversarial() {
         ]))
     );
 }
+
+#[test]
+fn big_data() {
+    let input = include_str!("./data/large.snbt");
+    let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
+
+    assert!(parser.parse(input).is_ok())
+}

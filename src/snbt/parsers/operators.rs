@@ -21,7 +21,7 @@ use crate::snbt::{
 ///
 /// # Examples
 /// ```
-/// # use ::nbt2::snbt::parsers::operators::bool_operator_parser;
+/// # use ::nbt2::snbt::parsers::bool_operator_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = bool_operator_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -71,7 +71,7 @@ pub fn bool_operator_parser<'s>(
 ///
 /// # Examples
 /// ```
-/// # use ::nbt2::snbt::parsers::operators::uuid_operator_parser;
+/// # use ::nbt2::snbt::parsers::uuid_operator_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = uuid_operator_parser(SnbtDecodeOptions::JAVA_1_21_5);

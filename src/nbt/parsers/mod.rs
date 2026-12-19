@@ -2,7 +2,12 @@
 
 use std::borrow::Cow;
 
-use winnow::{combinator::*, error::ContextError, prelude::*, token::*};
+use winnow::{
+    combinator::*,
+    error::{ContextError, StrContext},
+    prelude::*,
+    token::*,
+};
 
 use crate::{OwnedTag, TagType, nbt::NbtDecodeOptions, tag::CowTag};
 
@@ -11,6 +16,17 @@ pub mod compound;
 pub mod list;
 pub mod numeric;
 pub mod string;
+
+#[cfg_attr(not(test), allow(unused_imports))]
+pub(crate) use arrays::short_array_parser;
+
+pub use arrays::{byte_array_parser, int_array_parser, long_array_parser};
+pub use compound::{compound_parser, root_compound_parser, unnamed_compound_parser};
+pub use list::list_parser;
+pub use numeric::{
+    byte_parser, double_parser, float_parser, int_parser, long_parser, short_parser,
+};
+pub use string::string_parser;
 
 /// Parses an NBT tag.
 ///
@@ -134,32 +150,43 @@ pub fn nbt_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], CowTag<'s>, ContextError> {
     move |input: &mut &'s [u8]| {
-        dispatch! {any.try_map(TagType::try_from);
-            TagType::Byte => numeric::byte_parser(options).map(OwnedTag::Byte).map(CowTag::Owned),
-            TagType::Short => numeric::short_parser(options).map(OwnedTag::Short).map(CowTag::Owned),
-            TagType::Int => numeric::int_parser(options).map(OwnedTag::Int).map(CowTag::Owned),
-            TagType::Long => numeric::long_parser(options).map(OwnedTag::Long).map(CowTag::Owned),
-            TagType::Float => numeric::float_parser(options).map(OwnedTag::Float).map(CowTag::Owned),
-            TagType::Double => numeric::double_parser(options).map(OwnedTag::Double).map(CowTag::Owned),
-            TagType::ByteArray => arrays::byte_array_parser(options, None).map(|a| match a {
-                Cow::Owned(v) => CowTag::Owned(v.into()),
-                Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
-            }),
-            TagType::String => string::string_parser(options).map(|a| match a {
-                Cow::Owned(v) => CowTag::Owned(v.into()),
-                Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
-            }),
-            TagType::List => list::list_parser(options).map(CowTag::from),
+        dispatch! { any.try_map(TagType::try_from);
+            TagType::Byte => numeric::byte_parser(options).context(StrContext::Label("byte")).map(OwnedTag::Byte).map(CowTag::Owned),
+            TagType::Short => numeric::short_parser(options).context(StrContext::Label("short")).map(OwnedTag::Short).map(CowTag::Owned),
+            TagType::Int => numeric::int_parser(options).context(StrContext::Label("int")).map(OwnedTag::Int).map(CowTag::Owned),
+            TagType::Long => numeric::long_parser(options).context(StrContext::Label("long")).map(OwnedTag::Long).map(CowTag::Owned),
+            TagType::Float => numeric::float_parser(options).context(StrContext::Label("float")).map(OwnedTag::Float).map(CowTag::Owned),
+            TagType::Double => numeric::double_parser(options).context(StrContext::Label("double")).map(OwnedTag::Double).map(CowTag::Owned),
+            TagType::ByteArray => arrays::byte_array_parser(options, None)
+                .context(StrContext::Label("byte array"))
+                .map(|a| match a {
+                    Cow::Owned(v) => CowTag::Owned(v.into()),
+                    Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
+                }),
+            TagType::String => string::string_parser(options)
+                .context(StrContext::Label("string"))
+                .map(|a| match a {
+                    Cow::Owned(v) => CowTag::Owned(v.into()),
+                    Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
+                }),
+            TagType::List => list::list_parser(options)
+                .context(StrContext::Label("list"))
+                .map(CowTag::from),
             TagType::Compound => compound::compound_parser(options, false)
+                .context(StrContext::Label("compound"))
                 .map(|v| CowTag::Owned(OwnedTag::Compound(v.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())).collect()))),
-            TagType::IntArray => arrays::int_array_parser(options, None).map(|a| match a {
-                Cow::Owned(v) => CowTag::Owned(v.into()),
-                Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
-            }),
-            TagType::LongArray => arrays::long_array_parser(options, None).map(|a| match a {
-                Cow::Owned(v) => CowTag::Owned(v.into()),
-                Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
-            }),
+            TagType::IntArray => arrays::int_array_parser(options, None)
+                .context(StrContext::Label("int array"))
+                .map(|a| match a {
+                    Cow::Owned(v) => CowTag::Owned(v.into()),
+                    Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
+                }),
+            TagType::LongArray => arrays::long_array_parser(options, None)
+                .context(StrContext::Label("long array"))
+                .map(|a| match a {
+                    Cow::Owned(v) => CowTag::Owned(v.into()),
+                    Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
+                }),
             _ => fail,
         }
         .parse_next(input)

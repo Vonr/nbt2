@@ -17,7 +17,7 @@ use crate::{
 ///
 /// # Examples
 /// ```
-/// # use ::nbt2::snbt::parsers::compound::compound_parser;
+/// # use ::nbt2::snbt::parsers::compound_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = compound_parser(SnbtDecodeOptions::JAVA_1_21_5);

@@ -21,7 +21,7 @@ use crate::{
 ///
 /// ```
 /// # use ::nbt2::winnow::Parser;
-/// # use ::nbt2::snbt::parsers::arrays::byte_array_parser;
+/// # use ::nbt2::snbt::parsers::byte_array_parser;
 /// # use ::nbt2::snbt::SnbtDecodeOptions;
 ///
 /// let mut parser = byte_array_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -64,7 +64,7 @@ pub fn byte_array_parser<'s>(
 ///
 /// ```
 /// # use ::nbt2::winnow::Parser;
-/// # use ::nbt2::snbt::parsers::arrays::int_array_parser;
+/// # use ::nbt2::snbt::parsers::int_array_parser;
 /// # use ::nbt2::snbt::SnbtDecodeOptions;
 ///
 /// let mut parser = int_array_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -115,7 +115,7 @@ pub fn int_array_parser<'s>(
 ///
 /// ```
 /// # use ::nbt2::winnow::Parser;
-/// # use ::nbt2::snbt::parsers::arrays::long_array_parser;
+/// # use ::nbt2::snbt::parsers::long_array_parser;
 /// # use ::nbt2::snbt::SnbtDecodeOptions;
 ///
 /// let mut parser = long_array_parser(SnbtDecodeOptions::JAVA_1_21_5);

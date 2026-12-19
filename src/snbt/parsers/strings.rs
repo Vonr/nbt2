@@ -21,7 +21,7 @@ use crate::snbt::SnbtDecodeOptions;
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::strings::string_parser;
+/// # use ::nbt2::snbt::parsers::string_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = string_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -48,7 +48,7 @@ pub fn string_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::strings::quoted_string_parser;
+/// # use ::nbt2::snbt::parsers::quoted_string_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = quoted_string_parser(SnbtDecodeOptions::JAVA_1_21_5);
@@ -89,7 +89,7 @@ pub fn quoted_string_parser<'s>(
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::snbt::parsers::strings::unquoted_string_parser;
+/// # use ::nbt2::snbt::parsers::unquoted_string_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = unquoted_string_parser(SnbtDecodeOptions::JAVA_1_21_5);

@@ -24,7 +24,7 @@ use crate::{
 /// # Examples
 ///
 /// ```
-/// # use ::nbt2::nbt::parsers::list::list_parser;
+/// # use ::nbt2::nbt::parsers::list_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = list_parser(NbtDecodeOptions::JAVA_1_21_5);
