@@ -1,0 +1,209 @@
+//! Parsers for SNBT strings.
+
+use std::borrow::Cow;
+
+use winnow::{
+    Result,
+    combinator::*,
+    error::{
+        ContextError, ParserError,
+        StrContext::{self},
+        StrContextValue,
+    },
+    prelude::*,
+    token::*,
+};
+
+use crate::snbt::SnbtDecodeOptions;
+
+/// Parses an SNBT string
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::snbt::parsers::strings::string_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = string_parser(SnbtDecodeOptions::JAVA_1_21_5);
+///
+/// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok("double quoted".into()));
+/// assert_eq!(parser.parse(&mut "'single quoted'"), Ok("single quoted".into()));
+/// assert_eq!(parser.parse(&mut "unquoted"), Ok("unquoted".into()));
+///
+/// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
+/// assert!(parser.parse(&mut "-invalid").is_err());
+/// ```
+pub fn string_parser<'s>(
+    options: SnbtDecodeOptions,
+) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
+    dispatch!(peek(any);
+        '"' => quoted_string_parser(options),
+        '\'' if options.single_quotes => quoted_string_parser(options),
+        _ => unquoted_string_parser(options),
+    )
+}
+
+/// Parses an SNBT quoted string with escapes
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::snbt::parsers::strings::quoted_string_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = quoted_string_parser(SnbtDecodeOptions::JAVA_1_21_5);
+///
+/// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok("double quoted".into()));
+/// assert_eq!(parser.parse(&mut "'single quoted'"), Ok("single quoted".into()));
+///
+/// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
+/// assert!(parser.parse(&mut "unquoted").is_err());
+/// ```
+pub fn quoted_string_parser<'s>(
+    options: SnbtDecodeOptions,
+) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
+    move |input: &mut &'s str| {
+        let quote = any
+            .verify(|&c| c == '"' || c == '\'')
+            .context(StrContext::Expected(StrContextValue::Description(
+                "quote character",
+            )))
+            .parse_next(input)?;
+
+        terminated(
+            repeat(
+                ..,
+                dispatch!(peek(any::<&str, ContextError>);
+                    '\\' => seq!(_: any::<&str, ContextError>, escape_sequence_parser(options)).map(|r| r.0),
+                    _ => any::<&str, ContextError>.verify(|&c| c != quote),
+                ),
+            ),
+            literal(quote),
+        )
+        .parse_next(input)
+    }
+}
+
+/// Parses an SNBT unquoted string
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::snbt::parsers::strings::unquoted_string_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = unquoted_string_parser(SnbtDecodeOptions::JAVA_1_21_5);
+///
+/// assert_eq!(parser.parse(&mut "simple"), Ok("simple".into()));
+///
+/// assert!(parser.parse(&mut "-invalid").is_err());
+/// ```
+pub fn unquoted_string_parser<'s>(
+    _options: SnbtDecodeOptions,
+) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
+    move |input: &mut &'s str| {
+        peek(any)
+            .verify(|&c| char_may_be_unquoted(c) && char_may_start_unquoted(c))
+            .parse_next(input)?;
+
+        take_while(.., char_may_be_unquoted)
+            .map(Cow::Borrowed)
+            .parse_next(input)
+    }
+}
+
+fn escape_sequence_parser<'s>(
+    options: SnbtDecodeOptions,
+) -> impl Parser<&'s str, char, ContextError> {
+    move |input: &mut &'s str| {
+        if !options.escape_sequences {
+            fail.parse_next(input)?;
+        }
+
+        let extended = options.extended_escape_sequences;
+
+        match input.next_token().ok_or_else(|| {
+            let mut e = ContextError::new();
+            e.push(StrContext::Expected("escape sequence".into()));
+            e
+        })? {
+            '\\' => Ok('\\'),
+            '\'' => Ok('\''),
+            '"' => Ok('"'),
+            'b' if extended => Ok('\x08'),
+            'f' if extended => Ok('\x0C'),
+            'n' if extended => Ok('\n'),
+            'r' if extended => Ok('\r'),
+            's' if extended => Ok(' '),
+            't' if extended => Ok('\t'),
+            'x' if extended => delimited(
+                '{',
+                hex_as_char::<2>
+                    .context(StrContext::Expected("exactly 2 hexadecimal digits".into())),
+                '}',
+            )
+            .parse_next(input),
+            'u' if extended => delimited(
+                '{',
+                hex_as_char::<4>
+                    .context(StrContext::Expected("exactly 4 hexadecimal digits".into())),
+                '}',
+            )
+            .parse_next(input),
+            'U' if extended => delimited(
+                '{',
+                hex_as_char::<8>
+                    .context(StrContext::Expected("exactly 8 hexadecimal digits".into())),
+                '}',
+            )
+            .parse_next(input),
+            'N' if extended => delimited('{', parse_unicode_name, '}').parse_next(input),
+            _ => Err(ParserError::from_input(input)),
+        }
+    }
+}
+
+fn hex_as_char<const LEN: usize>(input: &mut &str) -> winnow::Result<char> {
+    assert!(LEN <= 8);
+
+    repeat(LEN, any.verify(char::is_ascii_hexdigit))
+        .fold(|| 0u32, |acc, x: char| (acc << 4) + x.to_digit(16).unwrap())
+        .verify_map(char::from_u32)
+        .parse_next(input)
+}
+
+fn parse_unicode_name(input: &mut &str) -> Result<char> {
+    take_while(1.., ('a'..='z', 'A'..='Z', '0'..='9', '-', '_', ' '))
+        .verify_map(unicode_names2::character)
+        .parse_next(input)
+}
+
+fn char_may_be_unquoted(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '-' || c == '+' || c == '.' || c == '_'
+}
+
+fn char_may_start_unquoted(c: char) -> bool {
+    c.is_ascii_alphabetic()
+}
+
+#[cfg(test)]
+mod tests {
+    use winnow::Parser;
+
+    use crate::snbt::{SnbtDecodeOptions, parsers::strings::escape_sequence_parser};
+
+    #[test]
+    fn test_escapes() {
+        let mut parser = escape_sequence_parser(SnbtDecodeOptions::JAVA_1_21_5);
+
+        assert_eq!(parser.parse("x{0A}"), Ok('\n'));
+        assert_eq!(parser.parse("u{2603}"), Ok('☃'));
+        assert_eq!(parser.parse("U{00002603}"), Ok('☃'));
+        assert_eq!(parser.parse("N{Snowman}"), Ok('☃'));
+
+        assert!(parser.parse("x{000A}").is_err());
+        assert!(parser.parse("u{0A}").is_err());
+        assert!(parser.parse("U{}").is_err());
+        assert!(parser.parse("N{Fake Emoji}").is_err());
+    }
+}

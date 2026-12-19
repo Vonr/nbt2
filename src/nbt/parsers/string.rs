@@ -1,0 +1,43 @@
+//! Parsers for NBT strings.
+
+use std::borrow::Cow;
+
+use winnow::{
+    error::{ContextError, FromExternalError},
+    prelude::*,
+    token::take,
+};
+
+use crate::nbt::{NbtDecodeOptions, parsers::numeric::short_parser};
+
+/// Parses an NBT string.
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::nbt::parsers::string::string_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = string_parser(NbtDecodeOptions::JAVA_1_21_5);
+///
+/// assert_eq!(
+///     parser.parse(&[
+///         0, 5,
+///         b'H', b'e', b'l', b'l', b'o'
+///     ]),
+///     Ok("Hello".into())
+/// );
+/// ```
+pub fn string_parser<'s>(
+    options: NbtDecodeOptions,
+) -> impl Parser<&'s [u8], Cow<'s, str>, ContextError> {
+    move |input: &mut &'s [u8]| {
+        let len = short_parser(options)
+            .try_map(usize::try_from)
+            .parse_next(input)?;
+        let elems = take(len).parse_next(input)?;
+
+        simd_cesu8::mutf8::decode_strict(elems)
+            .map_err(|e| ContextError::from_external_error(input, e))
+    }
+}

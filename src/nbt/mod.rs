@@ -1,0 +1,150 @@
+//! NBT encoding and decoding.
+
+pub mod parsers;
+
+/// Options to control NBT decoding.
+#[non_exhaustive]
+#[derive(Clone, Copy, Default, Debug)]
+pub struct NbtDecodeOptions {
+    /// Allows preallocating based on encoded lengths.
+    pub trusted: bool,
+
+    /// Uses little endian for numbers, e.g. for Bedrock Edition.
+    pub little_endian: bool,
+
+    /// Allows int arrays.
+    pub int_arrays: bool,
+
+    /// Allows long arrays.
+    pub long_arrays: bool,
+
+    /// Allows singleton compound wrappers with empty string keys inside heterogeneous lists.
+    pub heterogeneous_lists: bool,
+
+    /// Enables deduplicating entries in compounds, disable to handle it yourself.
+    pub deduplicate_compounds: bool,
+}
+
+impl NbtDecodeOptions {
+    pub const JAVA_1_0_0: Self = Self {
+        trusted: false,
+        little_endian: false,
+        int_arrays: false,
+        long_arrays: false,
+        heterogeneous_lists: false,
+        deduplicate_compounds: true,
+    };
+
+    pub const JAVA_1_2_1: Self = Self {
+        int_arrays: true,
+        ..Self::JAVA_1_0_0
+    };
+
+    pub const JAVA_1_12_0: Self = Self {
+        long_arrays: true,
+        ..Self::JAVA_1_2_1
+    };
+
+    pub const JAVA_1_21_5: Self = Self {
+        heterogeneous_lists: true,
+        ..Self::JAVA_1_12_0
+    };
+
+    /// Sets [`Self::trusted`] to the given value.
+    pub fn with_trust(self, trusted: bool) -> Self {
+        Self { trusted, ..self }
+    }
+
+    /// Set [`Self::little_endian`] to `true`.
+    pub fn with_le(self) -> Self {
+        Self {
+            little_endian: true,
+            ..self
+        }
+    }
+
+    /// Set [`Self::little_endian`] to `false`.
+    pub fn with_be(self) -> Self {
+        Self {
+            little_endian: false,
+            ..self
+        }
+    }
+
+    /// Set [`Self::deduplicate_compounds`] to the given value.
+    pub fn with_deduplicate_compounds(self, deduplicate_compounds: bool) -> Self {
+        Self {
+            deduplicate_compounds,
+            ..self
+        }
+    }
+}
+
+/// Options to control NBT encoding.
+#[non_exhaustive]
+#[derive(Clone, Copy, Default, Debug)]
+pub struct NbtEncodeOptions {
+    /// Uses little endian for numbers, used by Bedrock Edition.
+    pub little_endian: bool,
+
+    /// Allows int arrays.
+    pub int_arrays: bool,
+
+    /// Allows long arrays.
+    pub long_arrays: bool,
+
+    /// Allows singleton compound wrappers with empty string keys inside heterogeneous lists.
+    pub heterogeneous_lists: bool,
+
+    /// Enables deduplicating entries in compounds, disable to handle it yourself.
+    pub deduplicate_compounds: bool,
+}
+
+impl NbtEncodeOptions {
+    pub const JAVA_1_0_0: Self = Self {
+        little_endian: false,
+        int_arrays: false,
+        long_arrays: false,
+        heterogeneous_lists: false,
+        deduplicate_compounds: true,
+    };
+
+    pub const JAVA_1_2_1: Self = Self {
+        int_arrays: true,
+        ..Self::JAVA_1_0_0
+    };
+
+    pub const JAVA_1_12_0: Self = Self {
+        long_arrays: true,
+        ..Self::JAVA_1_2_1
+    };
+
+    pub const JAVA_1_21_5: Self = Self {
+        heterogeneous_lists: true,
+        ..Self::JAVA_1_12_0
+    };
+
+    /// Set [`Self::little_endian`] to `true`.
+    pub fn with_le(self) -> Self {
+        Self {
+            little_endian: true,
+            ..self
+        }
+    }
+
+    /// Set [`Self::little_endian`] to `false`.
+    pub fn with_be(self) -> Self {
+        Self {
+            little_endian: false,
+            ..self
+        }
+    }
+
+    /// Set [`Self::deduplicate_compounds`] to the given value.
+    pub fn with_deduplicate_compounds(self, deduplicate_compounds: bool) -> Self {
+        Self {
+            deduplicate_compounds,
+            ..self
+        }
+    }
+}

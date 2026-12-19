@@ -1,0 +1,19 @@
+[package]
+name = "nbt2"
+version = "0.0.1"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "NBT and SNBT library prioritizing vanilla-parity and multi-version compatibility."
+readme = "README.md"
+repository = "https://github.com/Vonr/nbt2"
+keywords = ["nbt", "snbt", "minecraft"]
+
+[dependencies]
+bytemuck = "1"
+fast-float2 = "0.2"
+ruff_unicode_names2 = "0.0.24"
+simd_cesu8 = "1"
+winnow = "1"
+
+[features]
+debug = ["winnow/debug"]
