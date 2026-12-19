@@ -1,6 +1,6 @@
 [package]
 name = "nbt2"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2024"
 license = "GPL-3.0-only"
 description = "NBT and SNBT library prioritizing vanilla-parity and multi-version compatibility."
