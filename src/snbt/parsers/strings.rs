@@ -63,8 +63,7 @@ pub fn quoted_string_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
     move |input: &mut &'s str| {
-        let quote = any
-            .verify(|&c| c == '"' || c == '\'')
+        let quote = one_of(('"', '\''))
             .context(StrContext::Expected(StrContextValue::Description(
                 "quote character",
             )))
@@ -73,12 +72,12 @@ pub fn quoted_string_parser<'s>(
         terminated(
             repeat(
                 ..,
-                dispatch!(peek(any::<&str, ContextError>);
-                    '\\' => seq!(_: any::<&str, ContextError>, escape_sequence_parser(options)).map(|r| r.0),
-                    _ => any::<&str, ContextError>.verify(|&c| c != quote),
+                dispatch!(peek(any);
+                    '\\' => preceded(any, escape_sequence_parser(options)),
+                    _ => any.verify(|&c| c != quote),
                 ),
             ),
-            literal(quote),
+            quote,
         )
         .parse_next(input)
     }
@@ -102,9 +101,10 @@ pub fn unquoted_string_parser<'s>(
     _options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
     move |input: &mut &'s str| {
-        peek(any)
-            .verify(|&c| char_may_be_unquoted(c) && char_may_start_unquoted(c))
-            .parse_next(input)?;
+        peek(one_of(|c| {
+            char_may_be_unquoted(c) && char_may_start_unquoted(c)
+        }))
+        .parse_next(input)?;
 
         take_while(.., char_may_be_unquoted)
             .map(Cow::Borrowed)
@@ -171,7 +171,7 @@ fn char_may_be_unquoted(c: char) -> bool {
 }
 
 fn char_may_start_unquoted(c: char) -> bool {
-    c.is_ascii_alphabetic()
+    c.is_ascii_alphabetic() || c == '_'
 }
 
 #[cfg(test)]

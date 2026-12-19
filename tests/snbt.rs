@@ -31,7 +31,11 @@ fn adversarial() {
             ),
             (
                 "not_numbers".into(),
-                OwnedTag::List(OwnedList::String(vec!["0".into(), "1b".into()]))
+                OwnedTag::List(OwnedList::String(vec![
+                    "0".into(),
+                    "1b".into(),
+                    "_1E1".into()
+                ]))
             )
         ]))
     );
@@ -42,7 +46,7 @@ fn big_data() {
     let input = include_str!("./data/large.snbt");
     let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
 
-    assert!(parser.parse(input).is_ok())
+    parser.parse(input).expect("parse to succeed");
 }
 
 #[test]

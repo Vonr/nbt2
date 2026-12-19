@@ -420,7 +420,7 @@ pub(crate) fn integer_inner<'s>(
     options: SnbtDecodeOptions,
     type_suffix_parser: Requirement<impl ContainsToken<char> + Copy>,
 ) -> impl Parser<&'s str, ParsedInnerInteger<'s>, ContextError> {
-    move |input: &mut &'s str| {
+    trace("integer_inner", move |input: &mut &'s str| {
         let sign = opt(alt(('-', '+'))).parse_next(input)?;
 
         let radix_char = match options.integral_radixes {
@@ -439,30 +439,20 @@ pub(crate) fn integer_inner<'s>(
         let underscore = |b| options.freeform_numerals && b == '_';
 
         let numbers = match radix {
-            16 => take_while(.., |c| AsChar::is_hex_digit(c) || underscore(c)).parse_next(input)?,
-            10 => take_while(.., |c| AsChar::is_dec_digit(c) || underscore(c)).parse_next(input)?,
+            16 => take_while(.., |c| AsChar::is_hex_digit(c) || underscore(c))
+                .verify(digits_are_valid)
+                .parse_next(input)?,
+            10 => take_while(.., |c| AsChar::is_dec_digit(c) || underscore(c))
+                .verify(digits_are_valid)
+                .parse_next(input)?,
             2 => match options.freeform_numerals {
-                true => take_while(.., ('0', '1', '_')).parse_next(input)?,
+                true => take_while(.., ('0', '1', '_'))
+                    .verify(digits_are_valid)
+                    .parse_next(input)?,
                 false => take_while(.., ('0', '1')).parse_next(input)?,
             },
             _ => unreachable!(),
         };
-
-        if (options.freeform_numerals && numbers.starts_with('_'))
-            || (options.integral_radixes
-                && numbers.len() > 1
-                && numbers.chars().find(|c| AsChar::is_hex_digit(c)) == Some('0'))
-        {
-            let mut e = ContextError::from_input(input);
-            e.push(StrContext::Label("start of integer"));
-            return Err(e);
-        }
-
-        if options.freeform_numerals && numbers.ends_with('_') {
-            let mut e = ContextError::from_input(input);
-            e.push(StrContext::Label("end of integer"));
-            return Err(e);
-        }
 
         let is_negative = matches!(sign, Some('-'));
 
@@ -564,7 +554,7 @@ pub(crate) fn integer_inner<'s>(
             is_unsigned,
             type_suffix,
         })
-    }
+    })
 }
 
 /// Parses an SNBT double.
@@ -591,6 +581,7 @@ pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64
             move |input: &mut &'s str| match options.freeform_numerals {
                 true => {
                     take_while::<_, _, ContextError>(n.., |c| AsChar::is_dec_digit(c) || c == '_')
+                        .verify(digits_are_valid)
                         .parse_next(input)
                 }
                 false => {
@@ -662,6 +653,7 @@ pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32,
             move |input: &mut &'s str| match options.freeform_numerals {
                 true => {
                     take_while::<_, _, ContextError>(n.., |c| AsChar::is_dec_digit(c) || c == '_')
+                        .verify(digits_are_valid)
                         .parse_next(input)
                 }
                 false => {
@@ -730,6 +722,7 @@ pub fn floating_parser<'s>(
             move |input: &mut &'s str| match options.freeform_numerals {
                 true => {
                     take_while::<_, _, ContextError>(n.., |c| AsChar::is_dec_digit(c) || c == '_')
+                        .verify(digits_are_valid)
                         .parse_next(input)
                 }
                 false => {
@@ -854,4 +847,14 @@ impl TryFrom<char> for TypeSuffix {
             _ => Err(InvalidTypeSuffixError(value)),
         }
     }
+}
+
+fn digits_are_valid(s: &str) -> bool {
+    if s.len() < 3 {
+        return !s.starts_with('_') && !s.ends_with('_');
+    }
+
+    s.as_bytes()
+        .array_windows::<3>()
+        .all(|s| s[1] != b'_' || (s[0].is_ascii_hexdigit() && s[2].is_ascii_hexdigit()))
 }

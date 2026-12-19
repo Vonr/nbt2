@@ -74,6 +74,10 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                 uuid_operator_parser(options)
                     .context(StrContext::Label("uuid operator"))
                     .map(|v| OwnedTag::IntArray(v.into())),
+                string_parser(options)
+                    .context(StrContext::Label("string"))
+                    .map(Cow::into_owned)
+                    .map(OwnedTag::String),
                 list_parser(options)
                     .context(StrContext::Label("list"))
                     .map(OwnedTag::List),
@@ -93,21 +97,21 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                     .map(|compound| {
                         compound
                             .into_iter()
-                            .map(|(k, v)| (k.to_string(), v.to_owned()))
+                            .map(|(k, v)| (k.into_owned(), v))
                             .collect()
                     })
                     .map(OwnedTag::Compound),
-                string_parser(options)
-                    .context(StrContext::Label("string"))
-                    .map(Cow::into_owned)
-                    .map(OwnedTag::String),
                 fail.context(StrContext::Label("tag"))
                     .context(StrContext::Expected("integral".into()))
                     .context(StrContext::Expected("float".into()))
                     .context(StrContext::Expected("bool operator".into()))
                     .context(StrContext::Expected("uuid operator".into()))
-                    .context(StrContext::Expected("compound".into()))
-                    .context(StrContext::Expected("string".into())),
+                    .context(StrContext::Expected("string".into()))
+                    .context(StrContext::Expected("list".into()))
+                    .context(StrContext::Expected("byte array".into()))
+                    .context(StrContext::Expected("int array".into()))
+                    .context(StrContext::Expected("long array".into()))
+                    .context(StrContext::Expected("compound".into())),
             )),
             ws,
         )

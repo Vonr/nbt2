@@ -4,5 +4,5 @@
     bools: [bool(-0.999F), bool(0.999D), bool(0), bool(10), bool(FAlsE), bool(tRue)],
     uuid: uuid("00000000-0000-0000-0000-000000000000"),
     narrow_array_elems: [I; 10, 20B, 30S, 40I],
-    not_numbers: ["0", "1b"],
+    not_numbers: ["0", "1b", _1E1],
 }
