@@ -45,6 +45,7 @@ pub mod prelude {
     pub use crate::list::{BorrowedList, CowList, OwnedList};
     pub use crate::nbt::parsers::nbt_parser;
     pub use crate::nbt::{NbtDecodeOptions, NbtEncodeOptions};
+    pub use crate::snbt::display::SnbtDisplayable as _;
     pub use crate::snbt::parsers::snbt_parser;
     pub use crate::snbt::{SnbtDecodeOptions, SnbtEncodeOptions};
     pub use crate::tag::{BorrowedTag, CowTag, OwnedTag, TagType};

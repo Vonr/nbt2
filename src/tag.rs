@@ -5,7 +5,10 @@ use std::{borrow::Cow, cmp::Ordering, fmt::Display};
 use crate::{
     list::{BorrowedList, OwnedList},
     nbt::{NbtDecodeOptions, NbtEncodeOptions},
-    snbt::{SnbtEncodeOptions, display::SnbtDisplayer},
+    snbt::{
+        SnbtEncodeOptions,
+        display::{SnbtDisplayable, SnbtDisplayer},
+    },
 };
 
 /// Represents the type of an NBT tag
@@ -144,25 +147,6 @@ impl OwnedTag {
 
     pub fn wrap(self) -> Vec<(String, OwnedTag)> {
         vec![(String::new(), self)]
-    }
-
-    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ::nbt2::prelude::*;
-    ///
-    /// let v = OwnedTag::ByteArray(vec![1, 2, 3]);
-    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
-    /// assert_eq!(format!("{display}"), "[B;1,2,3]");
-    /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
-    /// ```
-    pub fn display(&self, options: SnbtEncodeOptions) -> SnbtDisplayer<&Self> {
-        SnbtDisplayer {
-            data: self,
-            options,
-        }
     }
 
     /// ```
@@ -454,25 +438,6 @@ impl<'a> BorrowedTag<'a> {
             Self::Compound(_) => TagType::Compound,
             Self::IntArray(_) => TagType::IntArray,
             Self::LongArray(_) => TagType::LongArray,
-        }
-    }
-
-    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ::nbt2::prelude::*;
-    ///
-    /// let v = BorrowedTag::ByteArray(&[1, 2, 3]);
-    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
-    /// assert_eq!(format!("{display}"), "[B;1,2,3]");
-    /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
-    /// ```
-    pub fn display(&'a self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self> {
-        SnbtDisplayer {
-            data: *self,
-            options,
         }
     }
 
@@ -781,31 +746,6 @@ pub enum CowTag<'a> {
 }
 
 impl<'a> CowTag<'a> {
-    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ::nbt2::prelude::*;
-    ///
-    /// let v = CowTag::from(BorrowedTag::ByteArray(&[1, 2, 3]));
-    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
-    /// assert_eq!(format!("{display}"), "[B;1,2,3]");
-    /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
-    /// ```
-    pub fn display(
-        &'a self,
-        options: SnbtEncodeOptions,
-    ) -> SnbtDisplayer<Result<&'a OwnedTag, BorrowedTag<'a>>> {
-        SnbtDisplayer {
-            data: match self {
-                CowTag::Owned(v) => Ok(v),
-                CowTag::Borrowed(v) => Err(*v),
-            },
-            options,
-        }
-    }
-
     /// Extracts the owned data into an [`OwnedTag`].
     ///
     /// Clones the data if it is not already owned.
@@ -1333,5 +1273,74 @@ impl<'a> PartialOrd<CowTag<'a>> for BorrowedTag<'a> {
 impl FromIterator<(String, OwnedTag)> for OwnedTag {
     fn from_iter<I: IntoIterator<Item = (String, OwnedTag)>>(iter: I) -> Self {
         Self::Compound(iter.into_iter().collect())
+    }
+}
+
+impl SnbtDisplayable for &OwnedTag {
+    type Output = Self;
+
+    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ::nbt2::prelude::*;
+    ///
+    /// let v = OwnedTag::ByteArray(vec![1, 2, 3]);
+    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
+    /// assert_eq!(format!("{display}"), "[B;1,2,3]");
+    /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
+    /// ```
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+        SnbtDisplayer {
+            data: self,
+            options,
+        }
+    }
+}
+
+impl SnbtDisplayable for BorrowedTag<'_> {
+    type Output = Self;
+
+    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ::nbt2::prelude::*;
+    ///
+    /// let v = BorrowedTag::ByteArray(&[1, 2, 3]);
+    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
+    /// assert_eq!(format!("{display}"), "[B;1,2,3]");
+    /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
+    /// ```
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+        SnbtDisplayer {
+            data: self,
+            options,
+        }
+    }
+}
+
+impl<'a> SnbtDisplayable for &'a CowTag<'a> {
+    type Output = &'a CowTag<'a>;
+
+    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ::nbt2::prelude::*;
+    ///
+    /// let v = CowTag::from(BorrowedTag::ByteArray(&[1, 2, 3]));
+    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
+    /// assert_eq!(format!("{display}"), "[B;1,2,3]");
+    /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
+    /// ```
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+        SnbtDisplayer {
+            data: self,
+            options,
+        }
     }
 }

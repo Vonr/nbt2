@@ -2,12 +2,13 @@
 
 use std::{
     borrow::Cow,
-    fmt::{Display, Formatter, Pointer},
+    fmt::{Display, Formatter},
 };
 
 use crate::{
     BorrowedTag, OwnedTag,
     list::{BorrowedList, CowList, OwnedList},
+    numeric::{Float, Integral},
     snbt::SnbtEncodeOptions,
     tag::CowTag,
 };
@@ -18,6 +19,99 @@ use crate::{
 pub struct SnbtDisplayer<T> {
     pub data: T,
     pub options: SnbtEncodeOptions,
+}
+
+pub trait SnbtDisplayable: Sized {
+    type Output;
+
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output>;
+}
+
+trait WriteExt: Sized {
+    fn debug_str(self, v: &str) -> std::fmt::Result;
+
+    fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result;
+
+    fn write_comma(self) -> std::fmt::Result {
+        self.write_str_alt(",", ", ")
+    }
+
+    fn write_cont(self, value: impl Display) -> std::fmt::Result;
+
+    fn write_iter<E: Display>(self, value: impl IntoIterator<Item = E>) -> std::fmt::Result;
+
+    fn write_compound<'a, K, V>(
+        self,
+        value: impl IntoIterator<Item = &'a (K, V)>,
+        options: SnbtEncodeOptions,
+    ) -> std::fmt::Result
+    where
+        K: AsRef<str> + 'a,
+        &'a V: SnbtDisplayable + 'a,
+        SnbtDisplayer<<&'a V as SnbtDisplayable>::Output>: std::fmt::Display;
+}
+
+impl WriteExt for &mut Formatter<'_> {
+    fn debug_str(self, v: &str) -> std::fmt::Result {
+        write!(self, "{v:?}")
+    }
+
+    fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result {
+        self.write_str(match self.alternate() {
+            true => alt,
+            false => def,
+        })
+    }
+
+    fn write_cont(self, value: impl Display) -> std::fmt::Result {
+        self.write_comma()?;
+        value.fmt(self)
+    }
+
+    fn write_iter<E: Display>(self, value: impl IntoIterator<Item = E>) -> std::fmt::Result {
+        let mut iter = value.into_iter();
+        if let Some(first) = iter.next() {
+            first.fmt(self)?;
+            for e in iter {
+                self.write_cont(e)?;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn write_compound<'a, K, V>(
+        self,
+        value: impl IntoIterator<Item = &'a (K, V)>,
+        options: SnbtEncodeOptions,
+    ) -> std::fmt::Result
+    where
+        K: AsRef<str> + 'a,
+        &'a V: SnbtDisplayable + 'a,
+        SnbtDisplayer<<&'a V as SnbtDisplayable>::Output>: std::fmt::Display,
+    {
+        let mut iter = value.into_iter();
+        match iter.next() {
+            Some((k, v)) => {
+                self.write_str("{")?;
+
+                let inner = |f: &mut Formatter<'_>, k: &'a str, v: &'a V| -> std::fmt::Result {
+                    f.debug_str(k)?;
+                    f.write_str_alt(":", ": ")?;
+                    v.display(options).fmt(f)
+                };
+
+                inner(self, k.as_ref(), v)?;
+                for (k, v) in iter {
+                    self.write_comma()?;
+                    inner(self, k.as_ref(), v)?;
+                }
+
+                self.write_str("}")
+            }
+            None => self.write_str("{}"),
+        }
+    }
 }
 
 impl<T> Clone for SnbtDisplayer<T>
@@ -34,115 +128,29 @@ where
 
 impl<T> Copy for SnbtDisplayer<T> where T: Copy {}
 
-macro_rules! write_alt {
-    ($dst:ident, $default:literal, $alternate:literal$(, $($arg:tt)*)?) => {
-        match $dst.alternate() {
-            true => $dst.write_fmt(::std::format_args!($alternate$(, $($arg)*)?)),
-            false => $dst.write_fmt(::std::format_args!($default$(, $($arg)*)?)),
-        }
-    };
-    ($($arg:tt)*) => {
-        compile_error!("requires a destination and format arguments, like `write_alt!(dest, \"default_format\", \"alt_format\", args...)`")
-    };
-}
-
-macro_rules! write_iter {
-    ($dst:ident, $default:literal, $alternate:literal, $iter:expr) => {{
-        let mut iter = $iter;
-        match iter.next() {
-            Some(first) => match $dst.alternate() {
-                true => {
-                    $dst.write_fmt(::std::format_args!($alternate, first))?;
-                    for e in iter {
-                        $dst.write_fmt(::std::format_args!(concat!(", ", $alternate), e))?;
-                    }
-                }
-                false => {
-                    $dst.write_fmt(::std::format_args!($default, first))?;
-                    for e in iter {
-                        $dst.write_fmt(::std::format_args!(concat!(",", $default), e))?;
-                    }
-                }
-            }
-            _ => {}
-        }
-
-        Ok(())
-    }};
-    ($dst:ident, $format:literal, $iter:expr) => {{
-        write_iter!($dst, $format, $format, $iter)
-    }};
-    ($dst:ident, $iter:expr) => {{
-        write_iter!($dst, "{}", $iter)
-    }};
-    ($($arg:tt)*) => {
-        compile_error!("requires a destination and format arguments, like `write_iter!(dest, \"default_format\", \"alt_format\", iter)`")
-    };
-}
-
-impl<T, U> Display for SnbtDisplayer<Result<T, U>>
-where
-    T: Copy,
-    U: Copy,
-    SnbtDisplayer<T>: Display,
-    SnbtDisplayer<U>: Display,
-{
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self.data {
-            Ok(data) => SnbtDisplayer {
-                data,
-                options: self.options,
-            }
-            .fmt(f),
-            Err(data) => SnbtDisplayer {
-                data,
-                options: self.options,
-            }
-            .fmt(f),
-        }
-    }
-}
-
 impl Display for SnbtDisplayer<&OwnedTag> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.data {
             OwnedTag::End => Ok(()),
-            OwnedTag::Byte(v) => write!(f, "{v}B"),
-            OwnedTag::Short(v) => write!(f, "{v}S"),
-            OwnedTag::Int(v) => write!(f, "{v}"),
-            OwnedTag::Long(v) => write!(f, "{v}L"),
-            OwnedTag::Float(v) => write!(f, "{v}F"),
-            OwnedTag::Double(v) => write!(f, "{v}D"),
+            OwnedTag::Byte(v) => Integral::Byte(*v).fmt(f),
+            OwnedTag::Short(v) => Integral::Short(*v).fmt(f),
+            OwnedTag::Int(v) => Integral::Int(*v).fmt(f),
+            OwnedTag::Long(v) => Integral::Long(*v).fmt(f),
+            OwnedTag::Float(v) => Float::Single(*v).fmt(f),
+            OwnedTag::Double(v) => Float::Double(*v).fmt(f),
             OwnedTag::ByteArray(v) => {
-                write_alt!(f, "[B;", "[B; ")?;
-                write_iter!(f, v.iter())?;
-                write!(f, "]")
+                f.write_str_alt("[B;", "[B; ")?;
+                f.write_iter(v)?;
+                f.write_str("]")
             }
-            OwnedTag::String(v) => write!(f, "{v:?}"),
+            OwnedTag::String(v) => f.debug_str(v),
             OwnedTag::List(v) => v.display(self.options).fmt(f),
-            OwnedTag::Compound(v) => {
-                write!(f, "{{")?;
-                if !v.is_empty() {
-                    let mut iter = v.iter();
-                    let first = &iter.next().unwrap();
-                    write_alt!(
-                        f,
-                        "{:?}:{}",
-                        "{:?}: {:#}",
-                        first.0,
-                        first.1.display(self.options)
-                    )?;
-                    for (k, v) in iter {
-                        write_alt!(f, ",{k:?}:{}", ", {k:?}: {:#}", v.display(self.options))?;
-                    }
-                }
-                write!(f, "}}")
-            }
+            OwnedTag::Compound(v) => f.write_compound(v, self.options),
             OwnedTag::IntArray(v) => {
                 if self.options.int_arrays {
-                    write_alt!(f, "[I;", "[I; ")?;
-                    write_iter!(f, v.iter())?;
-                    write!(f, "]")
+                    f.write_str_alt("[I;", "[I; ")?;
+                    f.write_iter(v)?;
+                    f.write_str("]")
                 } else {
                     BorrowedList::from(v.as_slice())
                         .display(self.options)
@@ -151,9 +159,9 @@ impl Display for SnbtDisplayer<&OwnedTag> {
             }
             OwnedTag::LongArray(v) => {
                 if self.options.long_arrays {
-                    write_alt!(f, "[L;", "[L; ")?;
-                    write_iter!(f, v.iter())?;
-                    write!(f, "]")
+                    f.write_str_alt("[L;", "[L; ")?;
+                    f.write_iter(v)?;
+                    f.write_str("]")
                 } else {
                     BorrowedList::from(v.as_slice())
                         .display(self.options)
@@ -168,122 +176,77 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.data {
             BorrowedTag::End => Ok(()),
-            BorrowedTag::Byte(v) => write!(f, "{v}B"),
-            BorrowedTag::Short(v) => write!(f, "{v}S"),
-            BorrowedTag::Int(v) => write!(f, "{v}"),
-            BorrowedTag::Long(v) => write!(f, "{v}L"),
-            BorrowedTag::Float(v) => write!(f, "{v}F"),
-            BorrowedTag::Double(v) => write!(f, "{v}D"),
+            BorrowedTag::Byte(v) => Integral::Byte(v).fmt(f),
+            BorrowedTag::Short(v) => Integral::Short(v).fmt(f),
+            BorrowedTag::Int(v) => Integral::Int(v).fmt(f),
+            BorrowedTag::Long(v) => Integral::Long(v).fmt(f),
+            BorrowedTag::Float(v) => Float::Single(v).fmt(f),
+            BorrowedTag::Double(v) => Float::Double(v).fmt(f),
             BorrowedTag::ByteArray(v) => {
-                write_alt!(f, "[B;", "[B; ")?;
-                write_iter!(f, v.iter())?;
-                write!(f, "]")
+                f.write_str_alt("[B;", "[B; ")?;
+                f.write_iter(v)?;
+                f.write_str("]")
             }
-            BorrowedTag::String(v) => write!(f, "{v:?}"),
+            BorrowedTag::String(v) => f.debug_str(v),
             BorrowedTag::List(v) => {
-                write!(f, "[")?;
-                if !v.is_empty() {
+                f.write_str("[")?;
+                if v.is_empty() {
                     if let BorrowedList::Compound(compounds) = v
                         && compounds
                             .iter()
                             .all(|compound| compound.len() == 1 && compound[0].0.is_empty())
                     {
-                        write_iter!(
-                            f,
-                            "{}",
-                            "{:#}",
-                            compounds.iter().map(|e| e[0].1.display(self.options))
-                        )?;
-                        write!(f, "]")?;
+                        f.write_iter(compounds.iter().map(|e| e[0].1.display(self.options)))?;
+                        f.write_str("]")?;
 
                         return Ok(());
+                    }
+
+                    fn fmt<T>(
+                        f: &mut Formatter<'_>,
+                        v: impl Iterator<Item = T>,
+                        options: SnbtEncodeOptions,
+                    ) -> std::fmt::Result
+                    where
+                        OwnedTag: From<T>,
+                    {
+                        let mut iter = v.into_iter();
+                        OwnedTag::from(iter.next().unwrap())
+                            .display(options)
+                            .fmt(f)?;
+                        for e in iter {
+                            fn inner(
+                                f: &mut Formatter<'_>,
+                                v: SnbtDisplayer<&'_ OwnedTag>,
+                            ) -> std::fmt::Result {
+                                f.write_cont(v)
+                            }
+
+                            inner(f, OwnedTag::from(e).display(options))?;
+                        }
+
+                        Ok(())
                     }
 
                     match v {
                         BorrowedList::End(_) => {}
                         BorrowedList::Byte(v) => {
-                            let mut iter = v.iter();
-                            OwnedTag::from(*iter.next().unwrap())
-                                .display(self.options)
-                                .fmt(f)?;
-                            for &e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    OwnedTag::from(e).display(self.options)
-                                )?;
-                            }
+                            fmt(f, v.iter().copied(), self.options)?;
                         }
                         BorrowedList::Short(v) => {
-                            let mut iter = v.iter();
-                            OwnedTag::from(*iter.next().unwrap())
-                                .display(self.options)
-                                .fmt(f)?;
-                            for &e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    OwnedTag::from(e).display(self.options)
-                                )?;
-                            }
+                            fmt(f, v.iter().copied(), self.options)?;
                         }
                         BorrowedList::Int(v) => {
-                            let mut iter = v.iter();
-                            OwnedTag::from(*iter.next().unwrap())
-                                .display(self.options)
-                                .fmt(f)?;
-                            for &e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    OwnedTag::from(e).display(self.options)
-                                )?;
-                            }
+                            fmt(f, v.iter().copied(), self.options)?;
                         }
                         BorrowedList::Long(v) => {
-                            let mut iter = v.iter();
-                            OwnedTag::from(*iter.next().unwrap())
-                                .display(self.options)
-                                .fmt(f)?;
-                            for &e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    OwnedTag::from(e).display(self.options)
-                                )?;
-                            }
+                            fmt(f, v.iter().copied(), self.options)?;
                         }
                         BorrowedList::Float(v) => {
-                            let mut iter = v.iter();
-                            OwnedTag::from(*iter.next().unwrap())
-                                .display(self.options)
-                                .fmt(f)?;
-                            for &e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    OwnedTag::from(e).display(self.options)
-                                )?;
-                            }
+                            fmt(f, v.iter().copied(), self.options)?;
                         }
                         BorrowedList::Double(v) => {
-                            let mut iter = v.iter();
-                            OwnedTag::from(*iter.next().unwrap())
-                                .display(self.options)
-                                .fmt(f)?;
-                            for &e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    OwnedTag::from(e).display(self.options)
-                                )?;
-                            }
+                            fmt(f, v.iter().copied(), self.options)?;
                         }
                         BorrowedList::ByteArray(v) => {
                             let mut iter = v.iter();
@@ -291,12 +254,7 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                                 .display(self.options)
                                 .fmt(f)?;
                             for e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    BorrowedTag::from(e.as_ref()).display(self.options)
-                                )?;
+                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                             }
                         }
                         BorrowedList::String(v) => {
@@ -305,64 +263,34 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                                 .display(self.options)
                                 .fmt(f)?;
                             for e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    BorrowedTag::from(e.as_ref()).display(self.options)
-                                )?;
+                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                             }
                         }
                         BorrowedList::List(v) => {
-                            write_iter!(
-                                f,
-                                "{}",
-                                "{:#}",
-                                v.iter().map(|v| v.display(self.options))
-                            )?;
+                            f.write_iter(v.iter().map(|v| v.display(self.options)))?;
                         }
                         BorrowedList::Compound(v) => {
-                            write!(f, "[")?;
+                            f.write_str("[")?;
 
                             let fmt =
                                 |f: &mut Formatter<'_>, e: &'a [(Cow<'a, str>, CowTag<'a>)]| match e
                                     .len()
                                 {
-                                    0 => write!(f, "{{}}"),
+                                    0 => f.write_str("{}"),
                                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
                                         e[0].1.display(self.options).fmt(f)
                                     }
-                                    _ => {
-                                        write!(f, "{{")?;
-                                        let mut iter = e.iter();
-                                        let e = iter.next().unwrap();
-                                        write_alt!(
-                                            f,
-                                            "{:?}:{}",
-                                            "{:?}: {:#}",
-                                            e.0,
-                                            e.1.display(self.options)
-                                        )?;
-                                        for (k, v) in iter {
-                                            write_alt!(
-                                                f,
-                                                ",{k:?}:{}",
-                                                ", {k:?}: {:#}",
-                                                v.display(self.options)
-                                            )?;
-                                        }
-                                        write!(f, "}}")
-                                    }
+                                    _ => f.write_compound(e, self.options),
                                 };
 
                             let mut iter = v.iter();
                             fmt(f, iter.next().unwrap())?;
                             for e in iter {
-                                write_alt!(f, ",", ", ")?;
+                                f.write_comma()?;
                                 fmt(f, e)?;
                             }
 
-                            write!(f, "]")?;
+                            f.write_str("]")?;
                         }
                         BorrowedList::IntArray(v) => {
                             let mut iter = v.iter();
@@ -370,12 +298,7 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                                 .display(self.options)
                                 .fmt(f)?;
                             for e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    BorrowedTag::from(e.as_ref()).display(self.options)
-                                )?;
+                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                             }
                         }
                         BorrowedList::LongArray(v) => {
@@ -384,51 +307,29 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                                 .display(self.options)
                                 .fmt(f)?;
                             for e in iter {
-                                write_alt!(
-                                    f,
-                                    ",{}",
-                                    ", {:#}",
-                                    BorrowedTag::from(e.as_ref()).display(self.options)
-                                )?;
+                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                             }
                         }
                     }
                 }
 
-                write!(f, "]")
+                f.write_str("]")
             }
-            BorrowedTag::Compound(v) => {
-                write!(f, "{{")?;
-                if !v.is_empty() {
-                    let mut iter = v.iter();
-                    let first = &iter.next().unwrap();
-                    write_alt!(
-                        f,
-                        "{:?}:{}",
-                        "{:?}: {:#}",
-                        first.0,
-                        first.1.display(self.options)
-                    )?;
-                    for (k, v) in iter {
-                        write_alt!(f, ",{k:?}:{}", ", {k:?}: {:#}", v.display(self.options))?;
-                    }
-                }
-                write!(f, "}}")
-            }
+            BorrowedTag::Compound(v) => f.write_compound(v, self.options),
             BorrowedTag::IntArray(v) => {
                 if self.options.int_arrays {
-                    write_alt!(f, "[I;", "[I; ")?;
-                    write_iter!(f, v.iter())?;
-                    write!(f, "]")
+                    f.write_str_alt("[I;", "[I; ")?;
+                    f.write_iter(v.iter())?;
+                    f.write_str("]")
                 } else {
                     BorrowedList::from(v).display(self.options).fmt(f)
                 }
             }
             BorrowedTag::LongArray(v) => {
                 if self.options.long_arrays {
-                    write_alt!(f, "[L;", "[L; ")?;
-                    write_iter!(f, v.iter())?;
-                    write!(f, "]")
+                    f.write_str_alt("[L;", "[L; ")?;
+                    f.write_iter(v.iter())?;
+                    f.write_str("]")
                 } else {
                     BorrowedList::from(v).display(self.options).fmt(f)
                 }
@@ -438,10 +339,10 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
 }
 
 impl<'a> Display for SnbtDisplayer<&'a CowTag<'a>> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self.data {
-            CowTag::Owned(owned_tag) => owned_tag.fmt(f),
-            CowTag::Borrowed(borrowed_tag) => borrowed_tag.fmt(f),
+            CowTag::Owned(v) => v.display(self.options).fmt(f),
+            CowTag::Borrowed(v) => v.display(self.options).fmt(f),
         }
     }
 }
@@ -449,31 +350,31 @@ impl<'a> Display for SnbtDisplayer<&'a CowTag<'a>> {
 impl Display for SnbtDisplayer<&OwnedList> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.data.is_empty() {
-            write!(f, "[]")?;
+            f.write_str("[]")?;
             return Ok(());
         }
 
-        write!(f, "[")?;
+        f.write_str("[")?;
 
         match self.data {
             OwnedList::End(_) => {}
             OwnedList::Byte(v) => {
-                write_iter!(f, "{}B", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Byte))?;
             }
             OwnedList::Short(v) => {
-                write_iter!(f, "{}S", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Short))?;
             }
             OwnedList::Int(v) => {
-                write_iter!(f, v.iter())?;
+                f.write_iter(v)?;
             }
             OwnedList::Long(v) => {
-                write_iter!(f, "{}L", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Long))?;
             }
             OwnedList::Float(v) => {
-                write_iter!(f, "{}F", v.iter())?;
+                f.write_iter(v.iter().copied().map(Float::Single))?;
             }
             OwnedList::Double(v) => {
-                write_iter!(f, "{}D", v.iter())?;
+                f.write_iter(v.iter().copied().map(Float::Double))?;
             }
             OwnedList::ByteArray(v) => {
                 let mut iter = v.iter();
@@ -481,46 +382,39 @@ impl Display for SnbtDisplayer<&OwnedList> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_slice()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_slice()).display(self.options))?;
                 }
             }
             OwnedList::String(v) => {
-                write_iter!(f, "{:?}", v.iter())?;
+                let mut iter = v.iter();
+                if let Some(first) = iter.next() {
+                    f.debug_str(first)?;
+                    for e in iter {
+                        f.write_comma()?;
+                        f.debug_str(e)?;
+                    }
+                }
             }
             OwnedList::List(v) => {
                 let mut iter = v.iter();
                 iter.next().unwrap().display(self.options).fmt(f)?;
                 for e in iter {
-                    write_alt!(f, ",{}", ", {:#}", e.display(self.options))?;
+                    f.write_cont(e.display(self.options))?;
                 }
             }
             OwnedList::Compound(v) => {
                 let fmt = |f: &mut Formatter<'_>, e: &[(String, OwnedTag)]| match e.len() {
-                    0 => write!(f, "{{}}"),
+                    0 => f.write_str("{}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
                         e[0].1.display(self.options).fmt(f)
                     }
-                    _ => {
-                        write!(f, "{{")?;
-                        let mut iter = e.iter();
-                        let e = iter.next().unwrap();
-                        write_alt!(f, "{:?}:{}", "{:?}: {:#}", e.0, e.1.display(self.options))?;
-                        for (k, v) in iter {
-                            write_alt!(f, ",{k:?}:{}", ", {k:?}: {:#}", v.display(self.options))?;
-                        }
-                        write!(f, "}}")
-                    }
+                    _ => f.write_compound(e, self.options),
                 };
 
                 let mut iter = v.iter();
                 fmt(f, iter.next().unwrap())?;
                 for e in iter {
-                    write_alt!(f, ",", ", ")?;
+                    f.write_comma()?;
                     fmt(f, e)?;
                 }
             }
@@ -530,12 +424,7 @@ impl Display for SnbtDisplayer<&OwnedList> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_slice()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_slice()).display(self.options))?;
                 }
             }
             OwnedList::LongArray(v) => {
@@ -544,48 +433,43 @@ impl Display for SnbtDisplayer<&OwnedList> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_slice()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_slice()).display(self.options))?;
                 }
             }
         }
 
-        write!(f, "]")
+        f.write_str("]")
     }
 }
 
 impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.data.is_empty() {
-            write!(f, "[]")?;
+            f.write_str("[]")?;
             return Ok(());
         }
 
-        write!(f, "[")?;
+        f.write_str("[")?;
 
         match self.data {
             BorrowedList::End(_) => {}
             BorrowedList::Byte(v) => {
-                write_iter!(f, "{}B", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Byte))?;
             }
             BorrowedList::Short(v) => {
-                write_iter!(f, "{}S", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Short))?;
             }
             BorrowedList::Int(v) => {
-                write_iter!(f, v.iter())?;
+                f.write_iter(v)?;
             }
             BorrowedList::Long(v) => {
-                write_iter!(f, "{}L", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Long))?;
             }
             BorrowedList::Float(v) => {
-                write_iter!(f, "{}F", v.iter())?;
+                f.write_iter(v.iter().copied().map(Float::Single))?;
             }
             BorrowedList::Double(v) => {
-                write_iter!(f, "{}D", v.iter())?;
+                f.write_iter(v.iter().copied().map(Float::Double))?;
             }
             BorrowedList::ByteArray(v) => {
                 let mut iter = v.iter();
@@ -593,47 +477,40 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_ref()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                 }
             }
             BorrowedList::String(v) => {
-                write_iter!(f, "{:?}", v.iter())?;
+                let mut iter = v.iter();
+                if let Some(first) = iter.next() {
+                    f.debug_str(first)?;
+                    for e in iter {
+                        f.write_comma()?;
+                        f.debug_str(e)?;
+                    }
+                }
             }
             BorrowedList::List(v) => {
                 let mut iter = v.iter();
                 iter.next().unwrap().display(self.options).fmt(f)?;
                 for e in iter {
-                    write_alt!(f, ",{}", ", {:#}", e.display(self.options))?;
+                    f.write_cont(e.display(self.options))?;
                 }
             }
             BorrowedList::Compound(v) => {
                 let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, str>, CowTag<'a>)]| match e.len()
                 {
-                    0 => write!(f, "{{}}"),
+                    0 => f.write_str("{}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
                         e[0].1.display(self.options).fmt(f)
                     }
-                    _ => {
-                        write!(f, "{{")?;
-                        let mut iter = e.iter();
-                        let e = iter.next().unwrap();
-                        write_alt!(f, "{:?}:{}", "{:?}: {:#}", e.0, e.1.display(self.options))?;
-                        for (k, v) in iter {
-                            write_alt!(f, ",{k:?}:{}", ", {k:?}: {:#}", v.display(self.options))?;
-                        }
-                        write!(f, "}}")
-                    }
+                    _ => f.write_compound(e, self.options),
                 };
 
                 let mut iter = v.iter();
                 fmt(f, iter.next().unwrap())?;
                 for e in iter {
-                    write_alt!(f, ",", ", ")?;
+                    f.write_comma()?;
                     fmt(f, e)?;
                 }
             }
@@ -643,12 +520,7 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_ref()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                 }
             }
             BorrowedList::LongArray(v) => {
@@ -657,48 +529,43 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_ref()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                 }
             }
         }
 
-        write!(f, "]")
+        f.write_str("]")
     }
 }
 
 impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.data.is_empty() {
-            write!(f, "[]")?;
+            f.write_str("[]")?;
             return Ok(());
         }
 
-        write!(f, "[")?;
+        f.write_str("[")?;
 
         match self.data {
             CowList::End(_) => {}
             CowList::Byte(v) => {
-                write_iter!(f, "{}B", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Byte))?;
             }
             CowList::Short(v) => {
-                write_iter!(f, "{}S", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Short))?;
             }
             CowList::Int(v) => {
-                write_iter!(f, v.iter())?;
+                f.write_iter(v.iter())?;
             }
             CowList::Long(v) => {
-                write_iter!(f, "{}L", v.iter())?;
+                f.write_iter(v.iter().copied().map(Integral::Long))?;
             }
             CowList::Float(v) => {
-                write_iter!(f, "{}F", v.iter())?;
+                f.write_iter(v.iter().copied().map(Float::Single))?;
             }
             CowList::Double(v) => {
-                write_iter!(f, "{}D", v.iter())?;
+                f.write_iter(v.iter().copied().map(Float::Double))?;
             }
             CowList::ByteArray(v) => {
                 let mut iter = v.iter();
@@ -706,51 +573,40 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_ref()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                 }
             }
             CowList::String(v) => {
                 let mut iter = v.iter();
-                write!(f, "{:?}", iter.next().unwrap())?;
-                for e in iter {
-                    write_alt!(f, ",{:?}", ", {:?}", e)?;
+                if let Some(first) = iter.next() {
+                    f.debug_str(first)?;
+                    for e in iter {
+                        f.write_comma()?;
+                        f.debug_str(e)?;
+                    }
                 }
             }
             CowList::List(v) => {
                 let mut iter = v.iter();
                 iter.next().unwrap().display(self.options).fmt(f)?;
                 for e in iter {
-                    write_alt!(f, ",{}", ", {:#}", e.display(self.options))?;
+                    f.write_cont(e.display(self.options))?;
                 }
             }
             CowList::Compound(v) => {
                 let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, str>, CowTag<'a>)]| match e.len()
                 {
-                    0 => write!(f, "{{}}"),
+                    0 => f.write_str("{{}}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
                         e[0].1.display(self.options).fmt(f)
                     }
-                    _ => {
-                        write!(f, "{{")?;
-                        let mut iter = e.iter();
-                        let e = iter.next().unwrap();
-                        write_alt!(f, "{:?}:{}", "{:?}: {:#}", e.0, e.1.display(self.options))?;
-                        for (k, v) in iter {
-                            write_alt!(f, ",{k:?}:{}", ", {k:?}: {:#}", v.display(self.options))?;
-                        }
-                        write!(f, "}}")
-                    }
+                    _ => f.write_compound(e, self.options),
                 };
 
                 let mut iter = v.iter();
                 fmt(f, iter.next().unwrap())?;
                 for e in iter {
-                    write_alt!(f, ",", ", ")?;
+                    f.write_comma()?;
                     fmt(f, e)?;
                 }
             }
@@ -760,12 +616,7 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_ref()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                 }
             }
             CowList::LongArray(v) => {
@@ -774,16 +625,11 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
                     .display(self.options)
                     .fmt(f)?;
                 for e in iter {
-                    write_alt!(
-                        f,
-                        ",{}",
-                        ", {:#}",
-                        BorrowedTag::from(e.as_ref()).display(self.options)
-                    )?;
+                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
                 }
             }
         }
 
-        write!(f, "]")
+        f.write_str("]")
     }
 }

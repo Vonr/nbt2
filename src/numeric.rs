@@ -133,6 +133,26 @@ impl TryFrom<OwnedTag> for Integral {
     }
 }
 
+impl Display for Integral {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Integral::Byte(v) => {
+                v.fmt(f)?;
+                f.write_str("B")
+            }
+            Integral::Short(v) => {
+                v.fmt(f)?;
+                f.write_str("S")
+            }
+            Integral::Int(v) => v.fmt(f),
+            Integral::Long(v) => {
+                v.fmt(f)?;
+                f.write_str("L")
+            }
+        }
+    }
+}
+
 /// Enum representing an floating point number that is valid in NBT.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub enum Float {
@@ -188,6 +208,21 @@ impl TryFrom<OwnedTag> for Float {
             OwnedTag::Float(v) => Ok(Self::Single(v)),
             OwnedTag::Double(v) => Ok(Self::Double(v)),
             _ => Err(ExpectedFloatError(value.tag())),
+        }
+    }
+}
+
+impl Display for Float {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Float::Single(v) => {
+                v.fmt(f)?;
+                f.write_str("F")
+            }
+            Float::Double(v) => {
+                v.fmt(f)?;
+                f.write_str("D")
+            }
         }
     }
 }
