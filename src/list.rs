@@ -628,24 +628,19 @@ impl<'a> BorrowedList<'a> {
             Self::Long(v) => OwnedList::Long(v.to_vec()),
             Self::Float(v) => OwnedList::Float(v.to_vec()),
             Self::Double(v) => OwnedList::Double(v.to_vec()),
-            Self::ByteArray(v) => OwnedList::ByteArray(v.iter().map(|e| e.to_vec()).collect()),
-            Self::String(v) => OwnedList::String(v.iter().map(|e| e.to_string()).collect()),
-            Self::List(v) => OwnedList::List(v.iter().map(|e| e.clone().into_owned()).collect()),
-            Self::Compound(v) => OwnedList::Compound(
-                v.iter()
-                    .map(|e| {
-                        e.iter()
-                            .map(|(k, v)| (k.clone().into_owned(), v.clone().into_owned()))
-                            .collect::<Vec<_>>()
-                    })
-                    .collect(),
-            ),
-            Self::IntArray(v) => {
-                OwnedList::IntArray(v.iter().map(|e| e.clone().into_owned()).collect())
-            }
-            Self::LongArray(v) => {
-                OwnedList::LongArray(v.iter().map(|e| e.clone().into_owned()).collect())
-            }
+            Self::ByteArray(v) => v.iter().map(|e| e.to_vec()).collect(),
+            Self::String(v) => v.iter().map(|e| e.to_string()).collect(),
+            Self::List(v) => v.iter().map(|e| e.clone().into_owned()).collect(),
+            Self::Compound(v) => v
+                .iter()
+                .map(|e| {
+                    e.iter()
+                        .map(|(k, v)| (k.clone().into_owned(), v.clone().into_owned()))
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+            Self::IntArray(v) => v.iter().map(|e| e.to_vec()).collect(),
+            Self::LongArray(v) => v.iter().map(|e| e.to_vec()).collect(),
         }
     }
 
@@ -1003,44 +998,79 @@ impl<'a> CowList<'a> {
             Self::Long(v) => OwnedList::Long(v.into_owned()),
             Self::Float(v) => OwnedList::Float(v.into_owned()),
             Self::Double(v) => OwnedList::Double(v.into_owned()),
-            Self::ByteArray(v) => OwnedList::ByteArray(
-                v.into_owned()
-                    .into_iter()
-                    .map(Cow::into_owned)
-                    .collect::<Vec<_>>(),
-            ),
-            Self::String(v) => {
-                OwnedList::String(v.into_owned().into_iter().map(Cow::into_owned).collect())
+            Self::ByteArray(v) => v.into_owned().into_iter().map(Cow::into_owned).collect(),
+            Self::String(v) => v.into_owned().into_iter().map(Cow::into_owned).collect(),
+            Self::List(v) => v
+                .into_owned()
+                .into_iter()
+                .map(CowList::into_owned)
+                .collect(),
+            Self::Compound(v) => v
+                .into_owned()
+                .into_iter()
+                .map(|e| {
+                    e.into_owned()
+                        .into_iter()
+                        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+            Self::IntArray(v) => v.into_owned().into_iter().map(Cow::into_owned).collect(),
+            Self::LongArray(v) => v.into_owned().into_iter().map(Cow::into_owned).collect(),
+        }
+    }
+}
+
+impl<'a> From<CowList<'a>> for CowTag<'a> {
+    fn from(value: CowList<'a>) -> Self {
+        match value {
+            CowList::End(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Byte(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Short(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Int(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Long(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Float(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Double(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::ByteArray(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::String(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::List(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::Compound(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::IntArray(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+            CowList::LongArray(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
+
+            CowList::End(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::Byte(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::Short(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::Int(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::Long(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::Float(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::Double(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
+            CowList::ByteArray(Cow::Owned(v)) => {
+                OwnedTag::List(v.into_iter().map(Cow::into_owned).collect()).into()
             }
-            Self::List(v) => OwnedList::List(
-                v.into_owned()
-                    .into_iter()
-                    .map(CowList::into_owned)
-                    .collect(),
-            ),
-            Self::Compound(v) => OwnedList::Compound(
-                v.into_owned()
-                    .into_iter()
+            CowList::String(Cow::Owned(v)) => {
+                OwnedTag::List(v.into_iter().map(Cow::into_owned).collect()).into()
+            }
+            CowList::List(Cow::Owned(v)) => {
+                OwnedTag::List(v.into_iter().map(CowList::into_owned).collect()).into()
+            }
+            CowList::Compound(Cow::Owned(v)) => OwnedTag::List(
+                v.into_iter()
                     .map(|e| {
                         e.into_owned()
                             .into_iter()
                             .map(|(k, v)| (k.into_owned(), v.into_owned()))
                             .collect::<Vec<_>>()
                     })
-                    .collect::<Vec<_>>(),
-            ),
-            Self::IntArray(v) => OwnedList::IntArray(
-                v.into_owned()
-                    .into_iter()
-                    .map(Cow::into_owned)
-                    .collect::<Vec<_>>(),
-            ),
-            Self::LongArray(v) => OwnedList::LongArray(
-                v.into_owned()
-                    .into_iter()
-                    .map(Cow::into_owned)
-                    .collect::<Vec<_>>(),
-            ),
+                    .collect(),
+            )
+            .into(),
+            CowList::IntArray(Cow::Owned(v)) => {
+                OwnedTag::List(v.into_iter().map(Cow::into_owned).collect()).into()
+            }
+            CowList::LongArray(Cow::Owned(v)) => {
+                OwnedTag::List(v.into_iter().map(Cow::into_owned).collect()).into()
+            }
         }
     }
 }
@@ -1482,5 +1512,14 @@ impl<'a> PartialOrd<BorrowedList<'a>> for CowList<'a> {
 impl<'a> PartialOrd<CowList<'a>> for BorrowedList<'a> {
     fn partial_cmp(&self, other: &CowList<'a>) -> Option<Ordering> {
         PartialOrd::partial_cmp(other, self).map(Ordering::reverse)
+    }
+}
+
+impl<E> FromIterator<E> for OwnedList
+where
+    Self: From<Vec<E>>,
+{
+    fn from_iter<I: IntoIterator<Item = E>>(iter: I) -> Self {
+        Self::from(iter.into_iter().collect::<Vec<E>>())
     }
 }

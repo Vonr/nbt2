@@ -4,10 +4,7 @@ use std::borrow::Cow;
 
 use winnow::{combinator::*, error::ContextError, prelude::*, token::*};
 
-use crate::{
-    BorrowedList, BorrowedTag, CowList, OwnedList, OwnedTag, TagType, nbt::NbtDecodeOptions,
-    tag::CowTag,
-};
+use crate::{OwnedTag, TagType, nbt::NbtDecodeOptions, tag::CowTag};
 
 pub mod arrays;
 pub mod compound;
@@ -152,35 +149,7 @@ pub fn nbt_parser<'s>(
                 Cow::Owned(v) => CowTag::Owned(v.into()),
                 Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
             }),
-            TagType::List => list::list_parser(options).map(|a| match a {
-                CowList::End(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Byte(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Short(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Int(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Long(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Float(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Double(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::ByteArray(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::String(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::List(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::Compound(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::IntArray(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-                CowList::LongArray(Cow::Borrowed(v)) => BorrowedTag::List(BorrowedList::from(v)).into(),
-
-                CowList::End(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::Byte(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::Short(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::Int(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::Long(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::Float(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::Double(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v)).into(),
-                CowList::ByteArray(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v.into_iter().map(|e| e.to_vec()).collect::<Vec<_>>())).into(),
-                CowList::String(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v.into_iter().map(|e| e.to_string()).collect::<Vec<_>>())).into(),
-                CowList::List(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v.into_iter().map(|e| e.into_owned()).collect::<Vec<_>>())).into(),
-                CowList::Compound(Cow::Owned(v)) => OwnedTag::List(OwnedList::Compound(v.into_iter().map(|e| e.into_owned().into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())).collect()).collect::<Vec<_>>())).into(),
-                CowList::IntArray(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v.into_iter().map(|e| e.to_vec()).collect::<Vec<_>>())).into(),
-                CowList::LongArray(Cow::Owned(v)) => OwnedTag::List(OwnedList::from(v.into_iter().map(|e| e.to_vec()).collect::<Vec<_>>())).into(),
-            }),
+            TagType::List => list::list_parser(options).map(CowTag::from),
             TagType::Compound => compound::compound_parser(options, false)
                 .map(|v| CowTag::Owned(OwnedTag::Compound(v.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())).collect()))),
             TagType::IntArray => arrays::int_array_parser(options, None).map(|a| match a {

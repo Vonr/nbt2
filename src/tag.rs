@@ -500,12 +500,11 @@ impl<'a> BorrowedTag<'a> {
             Self::ByteArray(v) => OwnedTag::ByteArray(v.to_vec()),
             Self::String(v) => OwnedTag::String(v.to_string()),
             Self::List(v) => OwnedTag::List(v.into_owned()),
-            Self::Compound(v) => OwnedTag::Compound(
-                v.iter()
-                    .cloned()
-                    .map(|(k, v)| (k.into_owned(), v.into_owned()))
-                    .collect(),
-            ),
+            Self::Compound(v) => v
+                .iter()
+                .cloned()
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect(),
             Self::IntArray(v) => OwnedTag::IntArray(v.to_vec()),
             Self::LongArray(v) => OwnedTag::LongArray(v.to_vec()),
         }
@@ -1328,5 +1327,11 @@ impl<'a> PartialOrd<BorrowedTag<'a>> for CowTag<'a> {
 impl<'a> PartialOrd<CowTag<'a>> for BorrowedTag<'a> {
     fn partial_cmp(&self, other: &CowTag<'a>) -> Option<Ordering> {
         PartialOrd::partial_cmp(other, self).map(Ordering::reverse)
+    }
+}
+
+impl FromIterator<(String, OwnedTag)> for OwnedTag {
+    fn from_iter<I: IntoIterator<Item = (String, OwnedTag)>>(iter: I) -> Self {
+        Self::Compound(iter.into_iter().collect())
     }
 }

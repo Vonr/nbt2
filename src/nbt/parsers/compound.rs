@@ -10,7 +10,7 @@ use winnow::{
 };
 
 use crate::{
-    CowList, OwnedTag, TagType,
+    OwnedTag, TagType,
     nbt::{
         NbtDecodeOptions,
         parsers::{
@@ -122,17 +122,11 @@ pub fn compound_parser<'s>(
                     })
                     .parse_next(input),
                 TagType::List => list::list_parser(options)
-                    .map(CowList::into_owned)
-                    .map(OwnedTag::List)
-                    .map(CowTag::Owned)
+                    .map(CowTag::from)
                     .parse_next(input),
                 TagType::Compound => compound::compound_parser(options, false)
-                    .map(|a| {
-                        a.into_iter()
-                            .map(|(k, v)| (k.into_owned(), v.into_owned()))
-                            .collect()
-                    })
-                    .map(OwnedTag::Compound)
+                    .map(|a| a.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())))
+                    .map(OwnedTag::from_iter)
                     .map(CowTag::Owned)
                     .parse_next(input),
                 TagType::IntArray => arrays::int_array_parser(options, None)
