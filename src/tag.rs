@@ -97,6 +97,18 @@ impl TryFrom<u8> for TagType {
     }
 }
 
+impl<I, E> winnow::Parser<I, TagType, E> for TagType
+where
+    I: winnow::stream::Stream<Token = u8>
+        + winnow::stream::StreamIsPartial
+        + winnow::stream::Compare<u8>,
+    E: winnow::error::ParserError<I>,
+{
+    fn parse_next(&mut self, input: &mut I) -> winnow::Result<TagType, E> {
+        (*self as u8).value(*self).parse_next(input)
+    }
+}
+
 /// Owned NBT tag
 #[derive(Clone, PartialEq, Debug)]
 pub enum OwnedTag {

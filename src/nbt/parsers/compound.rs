@@ -235,7 +235,7 @@ pub fn root_compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], (Cow<'s, str>, Vec<(Cow<'s, str>, CowTag<'s>)>), ContextError> {
     move |input: &mut &'s [u8]| {
-        (TagType::Compound as u8).parse_next(input)?;
+        TagType::Compound.parse_next(input)?;
         let key = string_parser(options).parse_next(input)?;
         let values = compound_parser(options, false).parse_next(input)?;
 
@@ -293,7 +293,7 @@ pub fn unnamed_compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
     move |input: &mut &'s [u8]| {
-        (TagType::Compound as u8).parse_next(input)?;
+        TagType::Compound.parse_next(input)?;
         compound_parser(options, false).parse_next(input)
     }
 }
