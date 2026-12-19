@@ -1,8 +1,8 @@
 //! Enums for numeric tags, used during parsing
 
-use std::num::TryFromIntError;
+use std::{fmt::Display, num::TryFromIntError};
 
-use crate::{BorrowedTag, OwnedTag};
+use crate::{BorrowedTag, OwnedTag, TagType};
 
 /// Enum representing an integral number that is valid in NBT.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
@@ -106,6 +106,33 @@ macro_rules! try_from_integral {
 
 try_from_integral!(u8, u16, u32, u64);
 
+/// The error type for attempting to convert a non-integral tag to a [`Integral`].
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExpectedIntegralError(TagType);
+
+impl Display for ExpectedIntegralError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "expected float or double but got {:?}", self.0)
+    }
+}
+
+impl std::error::Error for ExpectedIntegralError {}
+
+impl TryFrom<OwnedTag> for Integral {
+    type Error = ExpectedIntegralError;
+
+    fn try_from(value: OwnedTag) -> Result<Self, Self::Error> {
+        match value {
+            OwnedTag::Byte(v) => Ok(Self::Byte(v)),
+            OwnedTag::Short(v) => Ok(Self::Short(v)),
+            OwnedTag::Int(v) => Ok(Self::Int(v)),
+            OwnedTag::Long(v) => Ok(Self::Long(v)),
+            _ => Err(ExpectedIntegralError(value.tag())),
+        }
+    }
+}
+
 /// Enum representing an floating point number that is valid in NBT.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 pub enum Float {
@@ -136,6 +163,31 @@ impl From<Float> for f64 {
         match value {
             Float::Single(v) => v.into(),
             Float::Double(v) => v,
+        }
+    }
+}
+
+/// The error type for attempting to convert a non-float tag to a [`Float`].
+#[repr(transparent)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExpectedFloatError(TagType);
+
+impl Display for ExpectedFloatError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "expected float or double but got {:?}", self.0)
+    }
+}
+
+impl std::error::Error for ExpectedFloatError {}
+
+impl TryFrom<OwnedTag> for Float {
+    type Error = ExpectedFloatError;
+
+    fn try_from(value: OwnedTag) -> Result<Self, Self::Error> {
+        match value {
+            OwnedTag::Float(v) => Ok(Self::Single(v)),
+            OwnedTag::Double(v) => Ok(Self::Double(v)),
+            _ => Err(ExpectedFloatError(value.tag())),
         }
     }
 }
