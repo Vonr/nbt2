@@ -1,5 +1,7 @@
 //! Parsers for SNBT.
 
+use std::borrow::Cow;
+
 use winnow::combinator::*;
 use winnow::error::ContextError;
 use winnow::error::StrContext;
@@ -97,7 +99,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                     .map(OwnedTag::Compound),
                 string_parser(options)
                     .context(StrContext::Label("string"))
-                    .map(|s| s.to_string())
+                    .map(Cow::into_owned)
                     .map(OwnedTag::String),
                 fail.context(StrContext::Label("tag"))
                     .context(StrContext::Expected("integral".into()))
