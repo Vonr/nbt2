@@ -1,2 +1,5 @@
 /target
 /benchmarks/target
+/benchmarks/flamegraph.svg
+/benchmarks/perf.data
+/benchmarks/perf.data.old
