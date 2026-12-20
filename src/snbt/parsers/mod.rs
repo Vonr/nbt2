@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use winnow::ascii::Caseless;
 use winnow::combinator::*;
 use winnow::error::ContextError;
 use winnow::error::StrContext;
@@ -62,56 +63,63 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
         delimited(
             ws,
             alt((
-                integral_parser(options)
-                    .context(StrContext::Label("integral number"))
-                    .map(OwnedTag::from),
-                floating_parser(options)
-                    .context(StrContext::Label("floating point number"))
-                    .map(OwnedTag::from),
-                bool_operator_parser(options)
-                    .context(StrContext::Label("bool operator"))
-                    .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),
-                uuid_operator_parser(options)
-                    .context(StrContext::Label("uuid operator"))
-                    .map(|v| OwnedTag::IntArray(v.into())),
+                dispatch! { peek(any);
+                    '.' => floating_parser(options)
+                        .context(StrContext::Label("floating point number"))
+                        .map(OwnedTag::from),
+                    c if c.is_ascii_digit() || c == '-' => alt((
+                        integral_parser(options)
+                            .context(StrContext::Label("integral number"))
+                            .map(OwnedTag::from),
+                        floating_parser(options)
+                            .context(StrContext::Label("floating point number"))
+                            .map(OwnedTag::from),
+                    )),
+                    '[' => alt((
+                        trace("array", dispatch! { peek(('[', ws, one_of(('b', 'B', 'i', 'I', 'l', 'L')), ws, ';').map(|(_, _, ty, _, _)| ty));
+                            'b' | 'B' => byte_array_parser(options)
+                                .context(StrContext::Label("byte array"))
+                                .map(OwnedTag::ByteArray),
+                            'i' | 'I' => int_array_parser(options)
+                                .context(StrContext::Label("int array"))
+                                .map(OwnedTag::IntArray),
+                            'l' | 'L' => long_array_parser(options)
+                                .context(StrContext::Label("long array"))
+                                .map(OwnedTag::LongArray),
+                            _ => fail.context(StrContext::Label("array")),
+                        }),
+                        list_parser(options)
+                                .context(StrContext::Label("list"))
+                                .map(OwnedTag::List)
+                    )),
+                    '{' => compound_parser(options)
+                        .context(StrContext::Label("compound"))
+                        .map(|compound| {
+                            compound
+                                .into_iter()
+                                .map(|(k, v)| (k.into_owned(), v))
+                                .collect()
+                        })
+                        .map(OwnedTag::Compound),
+                    't' => Caseless("true").value(OwnedTag::Byte(1)),
+                    'f' => Caseless("false").value(OwnedTag::Byte(0)),
+                    'b' => bool_operator_parser(options)
+                        .context(StrContext::Label("bool operator"))
+                        .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),
+                    'u' => uuid_operator_parser(options)
+                        .context(StrContext::Label("uuid operator"))
+                        .map(|v| OwnedTag::IntArray(v.into())),
+                    _ => fail.context(StrContext::Label("tag"))
+                        .context(StrContext::Expected("integral".into()))
+                        .context(StrContext::Expected("float".into()))
+                        .context(StrContext::Expected("bool operator".into()))
+                        .context(StrContext::Expected("uuid operator".into()))
+                        .context(StrContext::Expected("compound".into())),
+                },
                 string_parser(options)
                     .context(StrContext::Label("string"))
                     .map(Cow::into_owned)
                     .map(OwnedTag::String),
-                list_parser(options)
-                    .context(StrContext::Label("list"))
-                    .map(OwnedTag::List),
-                alt((
-                    byte_array_parser(options)
-                        .context(StrContext::Label("byte array"))
-                        .map(OwnedTag::ByteArray),
-                    int_array_parser(options)
-                        .context(StrContext::Label("int array"))
-                        .map(OwnedTag::IntArray),
-                    long_array_parser(options)
-                        .context(StrContext::Label("long array"))
-                        .map(OwnedTag::LongArray),
-                )),
-                compound_parser(options)
-                    .context(StrContext::Label("compound"))
-                    .map(|compound| {
-                        compound
-                            .into_iter()
-                            .map(|(k, v)| (k.into_owned(), v))
-                            .collect()
-                    })
-                    .map(OwnedTag::Compound),
-                fail.context(StrContext::Label("tag"))
-                    .context(StrContext::Expected("integral".into()))
-                    .context(StrContext::Expected("float".into()))
-                    .context(StrContext::Expected("bool operator".into()))
-                    .context(StrContext::Expected("uuid operator".into()))
-                    .context(StrContext::Expected("string".into()))
-                    .context(StrContext::Expected("list".into()))
-                    .context(StrContext::Expected("byte array".into()))
-                    .context(StrContext::Expected("int array".into()))
-                    .context(StrContext::Expected("long array".into()))
-                    .context(StrContext::Expected("compound".into())),
             )),
             ws,
         )

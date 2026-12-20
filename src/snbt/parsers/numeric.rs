@@ -715,41 +715,43 @@ pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32,
 pub fn floating_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Float, ContextError> {
-    move |input: &mut &'s str| {
+    trace("floating_parser", move |input: &mut &'s str| {
         let initial = *input;
 
-        let digitn = |options: SnbtDecodeOptions, n| {
+        fn digitn<'s, const N: usize>(
+            options: SnbtDecodeOptions,
+        ) -> impl Parser<&'s str, &'s str, ContextError> + Copy {
             move |input: &mut &'s str| match options.freeform_numerals {
                 true => {
-                    take_while::<_, _, ContextError>(n.., |c| AsChar::is_dec_digit(c) || c == '_')
+                    take_while::<_, _, ContextError>(N.., |c| AsChar::is_dec_digit(c) || c == '_')
                         .verify(digits_are_valid)
                         .parse_next(input)
                 }
                 false => {
-                    take_while::<_, _, ContextError>(n.., AsChar::is_dec_digit).parse_next(input)
+                    take_while::<_, _, ContextError>(N.., AsChar::is_dec_digit).parse_next(input)
                 }
             }
-        };
+        }
 
-        let mut digit0 = digitn(options, 0);
-        let mut digit1 = digitn(options, 1);
+        let digit0 = || trace("digit0", digitn::<0>(options));
+        let digit1 = || trace("digit1", digitn::<1>(options));
 
         opt(alt(('-', '+'))).parse_next(input)?;
 
         if options.freeform_numerals {
-            let before = digit0.parse_next(input)?;
+            let before = trace("digit0", digit0()).parse_next(input)?;
             if before.is_empty() {
-                ('.', digit1).parse_next(input)?;
+                ('.', digit1()).parse_next(input)?;
             } else {
-                opt(('.', digit0)).parse_next(input)?;
+                opt(('.', digit0())).parse_next(input)?;
             }
         } else {
-            digit1.parse_next(input)?;
-            opt(('.', digit1)).parse_next(input)?;
+            digit1().parse_next(input)?;
+            opt(('.', digit1())).parse_next(input)?;
         }
 
         if options.freeform_numerals {
-            opt((one_of(('e', 'E')), opt(alt(('-', '+'))), digit1)).parse_next(input)?;
+            opt((one_of(('e', 'E')), opt(alt(('-', '+'))), digit1())).parse_next(input)?;
         }
 
         let slice = &initial[..initial.len() - input.len()];
@@ -779,7 +781,7 @@ pub fn floating_parser<'s>(
                 Err(e) => Err(ContextError::from_external_error(input, e)),
             },
         }
-    }
+    })
 }
 
 pub(crate) struct ParsedInnerInteger<'input> {
@@ -850,11 +852,11 @@ impl TryFrom<char> for TypeSuffix {
 }
 
 fn digits_are_valid(s: &str) -> bool {
-    if s.len() < 3 {
-        return !s.starts_with('_') && !s.ends_with('_');
+    if s.starts_with('_') || s.ends_with('_') {
+        return false;
     }
 
     s.as_bytes()
-        .array_windows::<3>()
-        .all(|s| s[1] != b'_' || (s[0].is_ascii_hexdigit() && s[2].is_ascii_hexdigit()))
+        .array_windows::<2>()
+        .all(|s| s[0] != b'_' || s[1].is_ascii_hexdigit())
 }
