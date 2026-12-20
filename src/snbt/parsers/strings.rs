@@ -55,6 +55,7 @@ pub fn string_parser<'s>(
 ///
 /// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok("double quoted".into()));
 /// assert_eq!(parser.parse(&mut "'single quoted'"), Ok("single quoted".into()));
+/// assert_eq!(parser.parse(&mut "'new\nline'"), Ok("new\nline".into()));
 ///
 /// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
 /// assert!(parser.parse(&mut "unquoted").is_err());
@@ -69,17 +70,31 @@ pub fn quoted_string_parser<'s>(
             )))
             .parse_next(input)?;
 
-        terminated(
-            repeat(
-                ..,
-                dispatch!(peek(any);
-                    '\\' => preceded(any, escape_sequence_parser(options)),
-                    _ => any.verify(|&c| c != quote),
-                ),
-            ),
-            quote,
-        )
-        .parse_next(input)
+        let initial = *input;
+        let mut s = String::new();
+        loop {
+            match any.parse_next(input)? {
+                '\\' => {
+                    if s.is_empty() {
+                        s.push_str(&initial[..initial.len() - input.len() - 1]);
+                    }
+                    let escaped = escape_sequence_parser(options).parse_next(input)?;
+                    s.push(escaped);
+                }
+                c => {
+                    if c == quote {
+                        return Ok(match s.is_empty() {
+                            true => Cow::Borrowed(&initial[..initial.len() - input.len() - 1]),
+                            false => s.into(),
+                        });
+                    }
+
+                    if !s.is_empty() {
+                        s.push(c);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -101,14 +116,15 @@ pub fn unquoted_string_parser<'s>(
     _options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
     move |input: &mut &'s str| {
-        peek(one_of(|c| {
-            char_may_be_unquoted(c) && char_may_start_unquoted(c)
-        }))
-        .parse_next(input)?;
-
-        take_while(.., char_may_be_unquoted)
+        let bytes = &mut (*input).as_bytes();
+        let res = take_while(1.., char_may_be_unquoted)
+            .verify(|s: &[u8]| char_may_start_unquoted(s[0]))
+            .try_map(str::from_utf8)
             .map(Cow::Borrowed)
-            .parse_next(input)
+            .parse_next(bytes)?;
+        *input = &input[input.len() - bytes.len()..];
+
+        Ok(res)
     }
 }
 
@@ -166,12 +182,12 @@ fn parse_unicode_name(input: &mut &str) -> Result<char> {
         .parse_next(input)
 }
 
-fn char_may_be_unquoted(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '-' || c == '+' || c == '.' || c == '_'
+fn char_may_be_unquoted(c: u8) -> bool {
+    c.is_ascii_alphanumeric() || c == b'-' || c == b'+' || c == b'.' || c == b'_'
 }
 
-fn char_may_start_unquoted(c: char) -> bool {
-    c.is_ascii_alphabetic() || c == '_'
+fn char_may_start_unquoted(c: u8) -> bool {
+    c.is_ascii_alphabetic() || c == b'_'
 }
 
 #[cfg(test)]

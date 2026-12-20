@@ -13,13 +13,13 @@ fn read_file_to_nbt(path: &str) -> OwnedTag {
         .expect("snbt to be well formed")
 }
 
-fn bench_read(criterion: &mut Criterion, file_name: &str, s: String) {
+fn bench_read(criterion: &mut Criterion, file_name: &str, s: &str) {
     let mut group = criterion.benchmark_group("read");
     group.throughput(Throughput::Bytes(s.len() as u64));
 
     group.bench_function(file_name, |b| {
         b.iter_batched_ref(
-            || &s,
+            || s,
             |s| {
                 snbt_parser(SnbtDecodeOptions::JAVA_1_21_5)
                     .parse(black_box(s))
@@ -30,12 +30,12 @@ fn bench_read(criterion: &mut Criterion, file_name: &str, s: String) {
     });
 }
 
-fn bench_write(criterion: &mut Criterion, file_name: &str, s: OwnedTag) {
+fn bench_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
     let mut group = criterion.benchmark_group("write");
 
     group.bench_function(file_name, |b| {
         b.iter_batched_ref(
-            || &s,
+            || s,
             |s| {
                 format!(
                     "{}",
@@ -49,9 +49,9 @@ fn bench_write(criterion: &mut Criterion, file_name: &str, s: OwnedTag) {
 
 fn benchmark(criterion: &mut Criterion) {
     let large = read_file("../tests/data/large.snbt");
-    bench_read(criterion, "large", large.clone());
+    bench_read(criterion, "large", &large);
     let large = read_file_to_nbt("../tests/data/large.snbt");
-    bench_write(criterion, "large", large.clone());
+    bench_write(criterion, "large", &large);
 }
 
 criterion_group!(benches, benchmark);

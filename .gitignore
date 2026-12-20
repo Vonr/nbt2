@@ -3,3 +3,4 @@
 /benchmarks/flamegraph.svg
 /benchmarks/perf.data
 /benchmarks/perf.data.old
+/benchmarks/profile.json.gz

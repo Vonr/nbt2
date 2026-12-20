@@ -64,7 +64,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
             ws,
             alt((
                 dispatch! { peek(any);
-                    '.' => floating_parser(options)
+                    '.' if options.freeform_numerals => floating_parser(options)
                         .context(StrContext::Label("floating point number"))
                         .map(OwnedTag::from),
                     c if c.is_ascii_digit() || c == '-' => alt((
@@ -75,6 +75,14 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                             .context(StrContext::Label("floating point number"))
                             .map(OwnedTag::from),
                     )),
+                    't' => Caseless("true").value(OwnedTag::Byte(1)),
+                    'f' => Caseless("false").value(OwnedTag::Byte(0)),
+                    'b' if options.bool_operator => bool_operator_parser(options)
+                        .context(StrContext::Label("bool operator"))
+                        .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),
+                    'u' if options.uuid_operator => uuid_operator_parser(options)
+                        .context(StrContext::Label("uuid operator"))
+                        .map(|v| OwnedTag::IntArray(v.into())),
                     '[' => alt((
                         trace("array", dispatch! { peek(('[', ws, one_of(('b', 'B', 'i', 'I', 'l', 'L')), ws, ';').map(|(_, _, ty, _, _)| ty));
                             'b' | 'B' => byte_array_parser(options)
@@ -86,7 +94,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                             'l' | 'L' => long_array_parser(options)
                                 .context(StrContext::Label("long array"))
                                 .map(OwnedTag::LongArray),
-                            _ => fail.context(StrContext::Label("array")),
+                            _ => fail,
                         }),
                         list_parser(options)
                                 .context(StrContext::Label("list"))
@@ -101,20 +109,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                                 .collect()
                         })
                         .map(OwnedTag::Compound),
-                    't' => Caseless("true").value(OwnedTag::Byte(1)),
-                    'f' => Caseless("false").value(OwnedTag::Byte(0)),
-                    'b' => bool_operator_parser(options)
-                        .context(StrContext::Label("bool operator"))
-                        .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),
-                    'u' => uuid_operator_parser(options)
-                        .context(StrContext::Label("uuid operator"))
-                        .map(|v| OwnedTag::IntArray(v.into())),
-                    _ => fail.context(StrContext::Label("tag"))
-                        .context(StrContext::Expected("integral".into()))
-                        .context(StrContext::Expected("float".into()))
-                        .context(StrContext::Expected("bool operator".into()))
-                        .context(StrContext::Expected("uuid operator".into()))
-                        .context(StrContext::Expected("compound".into())),
+                    _ => fail.context(StrContext::Label("non-string tag")),
                 },
                 string_parser(options)
                     .context(StrContext::Label("string"))
@@ -127,15 +122,6 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
     }
 }
 
-pub(crate) fn ws<'s>(s: &mut &'s str) -> winnow::Result<()> {
-    repeat(
-        ..,
-        alt((
-            literal::<char, &'s str, winnow::error::ContextError>(' '),
-            literal('\t'),
-            literal('\n'),
-            literal("\r\n"),
-        )),
-    )
-    .parse_next(s)
+pub(crate) fn ws(s: &mut &str) -> winnow::Result<()> {
+    repeat(.., one_of((' ', '\t', '\n', '\r'))).parse_next(s)
 }

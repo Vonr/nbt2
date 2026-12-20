@@ -421,69 +421,45 @@ pub(crate) fn integer_inner<'s>(
     type_suffix_parser: Requirement<impl ContainsToken<char> + Copy>,
 ) -> impl Parser<&'s str, ParsedInnerInteger<'s>, ContextError> {
     trace("integer_inner", move |input: &mut &'s str| {
-        let sign = opt(alt(('-', '+'))).parse_next(input)?;
+        let sign = opt(one_of(('-', '+'))).parse_next(input)?;
 
-        let radix_char = match options.integral_radixes {
-            true => opt(('0', one_of(('x', 'X', 'b', 'B'))).map(|(_, v)| v)).parse_next(input)?,
+        let radix = match options.integral_radixes && input.len() > 2 {
+            true => opt(alt((
+                terminated(alt(("0b", "0B")), peek(one_of(('0', '1')))).value(2),
+                terminated(alt(("0x", "0X")), peek(one_of(AsChar::is_hex_digit))).value(16),
+            )))
+            .parse_next(input)?,
             false => None,
-        };
+        }
+        .unwrap_or(10);
 
-        let radix = match radix_char {
-            Some('b' | 'B') => 2,
-            Some('x' | 'X') => 16,
-            _ => 10,
-        };
-
-        let initial = *input;
-
-        let underscore = |b| options.freeform_numerals && b == '_';
-
-        let numbers = match radix {
-            16 => take_while(.., |c| AsChar::is_hex_digit(c) || underscore(c))
+        let digits = match (radix, options.freeform_numerals) {
+            (16, true) => take_while(.., |c| AsChar::is_hex_digit(c) || c == '_')
                 .verify(digits_are_valid)
                 .parse_next(input)?,
-            10 => take_while(.., |c| AsChar::is_dec_digit(c) || underscore(c))
+            (16, false) => take_while(.., AsChar::is_hex_digit).parse_next(input)?,
+            (10, true) => take_while(.., |c| AsChar::is_dec_digit(c) || c == '_')
                 .verify(digits_are_valid)
                 .parse_next(input)?,
-            2 => match options.freeform_numerals {
-                true => take_while(.., ('0', '1', '_'))
-                    .verify(digits_are_valid)
-                    .parse_next(input)?,
-                false => take_while(.., ('0', '1')).parse_next(input)?,
-            },
+            (10, false) => take_while(.., AsChar::is_dec_digit).parse_next(input)?,
+            (2, true) => take_while(.., ('0', '1', '_'))
+                .verify(digits_are_valid)
+                .parse_next(input)?,
+            (2, false) => take_while(.., ('0', '1')).parse_next(input)?,
             _ => unreachable!(),
         };
 
-        let is_negative = matches!(sign, Some('-'));
-
-        if !numbers.chars().any(AsChar::is_hex_digit) {
-            if radix == 2 && type_suffix_parser.contains_token(radix_char.unwrap()) {
-                return Ok(ParsedInnerInteger {
-                    digits: "0".into(),
-                    is_negative,
-                    is_unsigned: false,
-                    radix: 0,
-                    type_suffix: None,
-                });
-            } else {
-                let mut e = ContextError::from_input(input);
-                e.push(StrContext::Expected("binary digits".into()));
-                return Err(e);
-            }
+        if input.peek_token() == Some('.') {
+            fail.context(StrContext::Label(". in integer"))
+                .parse_next(input)?;
         }
 
-        let digits_len = input.len();
-        let digits = &initial[..initial.len() - digits_len];
+        let is_negative = matches!(sign, Some('-'));
+
         let digits: Cow<'_, str> = match options.freeform_numerals && digits.contains('_') {
             true => digits.replace('_', "").into(),
             false => digits.into(),
         };
-
-        if input.peek_token() == Some('.') {
-            let mut e = ContextError::from_input(input);
-            e.push(StrContext::Expected("end of integer".into()));
-            return Err(e);
-        }
 
         let signedness_suffix = match options.signed_integrals {
             true => opt(one_of(('u', 'U', 's', 'S'))).parse_next(input)?,
@@ -507,8 +483,8 @@ pub(crate) fn integer_inner<'s>(
                     Ok(suffix) => Some(suffix),
                     Err(_)
                         if let Some(signedness_suffix) = signedness_suffix
-                            && set.contains_token(signedness_suffix)
-                            && matches!(signedness_suffix, 's' | 'S') =>
+                            && matches!(signedness_suffix, 's' | 'S')
+                            && set.contains_token(signedness_suffix) =>
                     {
                         Some(TypeSuffix::Short)
                     }
@@ -529,11 +505,10 @@ pub(crate) fn integer_inner<'s>(
                 if let Some(signedness_suffix) = signedness_suffix
                     && type_suffix.is_none()
                 {
-                    if set.contains_token(signedness_suffix)
-                        && matches!(signedness_suffix, 's' | 'S')
+                    if matches!(signedness_suffix, 's' | 'S')
+                        && set.contains_token(signedness_suffix)
                     {
                         type_suffix = Some(TypeSuffix::Short);
-                        // signedness_suffix = None;
                         is_unsigned = radix != 10;
                     } else {
                         fail.context(StrContext::Expected(
@@ -606,7 +581,7 @@ pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64
         }
 
         if options.freeform_numerals {
-            opt((one_of(('e', 'E')), opt(alt(('-', '+'))), digit1)).parse_next(input)?;
+            opt((one_of(('e', 'E')), opt(one_of(('-', '+'))), digit1)).parse_next(input)?;
         }
 
         let slice = &initial[..initial.len() - input.len()];
@@ -678,7 +653,7 @@ pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32,
         }
 
         if options.freeform_numerals {
-            opt((one_of(('e', 'E')), opt(alt(('-', '+'))), digit1)).parse_next(input)?;
+            opt((one_of(('e', 'E')), opt(one_of(('-', '+'))), digit1)).parse_next(input)?;
         }
 
         let slice = &initial[..initial.len() - input.len()];
@@ -736,7 +711,7 @@ pub fn floating_parser<'s>(
         let digit0 = || trace("digit0", digitn::<0>(options));
         let digit1 = || trace("digit1", digitn::<1>(options));
 
-        opt(alt(('-', '+'))).parse_next(input)?;
+        opt(one_of(('-', '+'))).parse_next(input)?;
 
         if options.freeform_numerals {
             let before = trace("digit0", digit0()).parse_next(input)?;
@@ -751,7 +726,7 @@ pub fn floating_parser<'s>(
         }
 
         if options.freeform_numerals {
-            opt((one_of(('e', 'E')), opt(alt(('-', '+'))), digit1())).parse_next(input)?;
+            opt((one_of(('e', 'E')), opt(one_of(('-', '+'))), digit1())).parse_next(input)?;
         }
 
         let slice = &initial[..initial.len() - input.len()];
@@ -852,11 +827,5 @@ impl TryFrom<char> for TypeSuffix {
 }
 
 fn digits_are_valid(s: &str) -> bool {
-    if s.starts_with('_') || s.ends_with('_') {
-        return false;
-    }
-
-    s.as_bytes()
-        .array_windows::<2>()
-        .all(|s| s[0] != b'_' || s[1].is_ascii_hexdigit())
+    !s.starts_with('_') && !s.ends_with('_')
 }

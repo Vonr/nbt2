@@ -39,6 +39,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "benchmarks"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "gungraun",
+ "nbt2",
+]
+
+[[package]]
 name = "bincode-next"
 version = "3.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -331,15 +340,6 @@ dependencies = [
  "gungraun-macros",
  "gungraun-runner",
  "nix",
-]
-
-[[package]]
-name = "gungraun-benches"
-version = "0.1.0"
-dependencies = [
- "criterion",
- "gungraun",
- "nbt2",
 ]
 
 [[package]]
