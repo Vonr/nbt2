@@ -21,6 +21,9 @@ fn bench_snbt_read(criterion: &mut Criterion, file_name: &str, s: &str) {
 
 fn bench_snbt_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
     let mut group = criterion.benchmark_group("snbt_write");
+    group.throughput(Throughput::Bytes(
+        format!("{}", s.display(SnbtEncodeOptions::JAVA_1_21_5)).len() as u64,
+    ));
 
     group.bench_function(file_name, |b| {
         b.iter_batched_ref(
