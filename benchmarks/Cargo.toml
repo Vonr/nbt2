@@ -14,9 +14,9 @@ gungraun = "0.20"
 debug = true
 
 [[bench]]
-name = "gungraun_snbt"
+name = "gungraun"
 harness = false
 
 [[bench]]
-name = "criterion_snbt"
+name = "criterion"
 harness = false
