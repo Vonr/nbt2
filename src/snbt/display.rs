@@ -55,7 +55,7 @@ trait WriteExt: Sized {
 
 impl WriteExt for &mut Formatter<'_> {
     fn debug_str(self, v: &str) -> std::fmt::Result {
-        write!(self, "{v:?}")
+        std::fmt::Debug::fmt(v, self)
     }
 
     fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result {
