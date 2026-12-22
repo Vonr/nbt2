@@ -82,8 +82,9 @@ pub fn deduplicate_compound<T>(compound: &mut Vec<(impl AsRef<str>, T)>) -> bool
         loop {
             let mut zeros = to_remove.leading_zeros();
             if zeros == 0 {
-                compound.remove(idx);
-                zeros += 1;
+                let ones = to_remove.leading_ones();
+                compound.drain(idx + 1 - ones as usize..=idx);
+                zeros += ones;
             }
 
             to_remove <<= zeros;
