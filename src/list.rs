@@ -646,7 +646,7 @@ impl<'a> BorrowedList<'a> {
                 .iter()
                 .map(|e| {
                     e.iter()
-                        .map(|(k, v)| (CompactString::from(&**k), v.clone().into_owned()))
+                        .map(|(k, v)| (CompactString::new(k), v.clone().into_owned()))
                         .collect::<Vec<_>>()
                 })
                 .collect(),

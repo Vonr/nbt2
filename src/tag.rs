@@ -483,7 +483,7 @@ impl<'a> BorrowedTag<'a> {
             Self::List(v) => OwnedTag::List(v.into_owned()),
             Self::Compound(v) => v
                 .iter()
-                .map(|(k, v)| (CompactString::from(&**k), v.clone().into_owned()))
+                .map(|(k, v)| (CompactString::new(k), v.clone().into_owned()))
                 .collect(),
             Self::IntArray(v) => OwnedTag::IntArray(v.to_vec()),
             Self::LongArray(v) => OwnedTag::LongArray(v.to_vec()),

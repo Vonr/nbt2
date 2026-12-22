@@ -107,8 +107,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                                 .into_iter()
                                 .map(|(k, v)| (k.into(), v))
                                 .collect()
-                        })
-                        .map(OwnedTag::Compound),
+                        }),
                     _ => fail.context(StrContext::Label("non-string tag")),
                 },
                 string_parser(options)
