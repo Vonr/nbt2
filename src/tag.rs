@@ -1456,7 +1456,6 @@ mod arbitrary_impl {
 // TODO: replace with better function, hopefully from simd_cesu8
 pub(crate) fn mutf8_len(s: &str) -> usize {
     let mut bytes = s.as_bytes();
-    let bytes = &mut bytes;
     let mut len = s.len();
 
     while !bytes.is_empty() {
@@ -1466,14 +1465,14 @@ pub(crate) fn mutf8_len(s: &str) -> usize {
                 len += 1;
             }
 
-            *bytes = &bytes[1..];
+            bytes = &bytes[1..];
         } else if first <= 0xdf {
-            *bytes = &bytes[2..];
+            bytes = &bytes[2..];
         } else if first <= 0xef {
-            *bytes = &bytes[3..];
+            bytes = &bytes[3..];
         } else {
             len += 2;
-            *bytes = &bytes[4..];
+            bytes = &bytes[4..];
         }
     }
 
