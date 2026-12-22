@@ -85,7 +85,7 @@ fn nbt_benches(criterion: &mut Criterion) {
     let complex = nbt2::nbt::parsers::compound::root_compound_parser(NbtDecodeOptions::JAVA_1_21_5)
         .map(|(_, v)| {
             v.into_iter()
-                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .map(|(k, v)| (k.into(), v.into_owned()))
                 .collect()
         })
         .parse(&complex)

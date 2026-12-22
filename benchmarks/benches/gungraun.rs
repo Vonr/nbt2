@@ -32,10 +32,10 @@ fn read_root(path: &str) -> OwnedTag {
     root_compound_parser(options)
         .map(|(k, v)| {
             OwnedTag::Compound(vec![(
-                k.into_owned(),
+                k.into(),
                 OwnedTag::Compound(
                     v.into_iter()
-                        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                        .map(|(k, v)| (k.into(), v.into_owned()))
                         .collect(),
                 ),
             )])

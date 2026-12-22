@@ -5,6 +5,8 @@ use std::{
     fmt::{Display, Formatter},
 };
 
+use compact_str::CompactString;
+
 use crate::{
     BorrowedTag, OwnedTag,
     list::{BorrowedList, CowList, OwnedList},
@@ -391,7 +393,7 @@ impl Display for SnbtDisplayer<&OwnedList> {
                 Ok(())
             }
             OwnedList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &[(String, OwnedTag)]| match e.len() {
+                let fmt = |f: &mut Formatter<'_>, e: &[(CompactString, OwnedTag)]| match e.len() {
                     0 => f.write_str("{}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
                         e[0].1.display(self.options).fmt(f)

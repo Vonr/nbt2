@@ -22,6 +22,7 @@
 //! serde is not currently supported and not considered a priority, but merge requests to
 //! introduce it under a feature flag may be accepted depending on quality.
 
+pub use ::compact_str;
 pub use ::winnow;
 
 pub mod list;

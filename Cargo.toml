@@ -10,6 +10,7 @@ keywords = ["nbt", "snbt", "minecraft"]
 
 [dependencies]
 bytemuck = "1"
+compact_str = "0.10"
 fast-float2 = "0.2"
 ruff_unicode_names2 = "0.0.24"
 simd_cesu8 = "1"

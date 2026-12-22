@@ -120,7 +120,7 @@ pub fn compound_parser<'s>(
                     .map(CowTag::from)
                     .parse_next(input),
                 TagType::Compound => compound::compound_parser(options)
-                    .map(|a| a.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())))
+                    .map(|a| a.into_iter().map(|(k, v)| (k.into(), v.into_owned())))
                     .map(OwnedTag::from_iter)
                     .map(CowTag::Owned)
                     .parse_next(input),

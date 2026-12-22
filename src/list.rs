@@ -2,6 +2,8 @@
 
 use std::{borrow::Cow, cmp::Ordering};
 
+use compact_str::CompactString;
+
 use crate::{
     BorrowedTag, OwnedTag, TagType,
     nbt::NbtEncodeOptions,
@@ -42,7 +44,7 @@ pub enum OwnedList {
     ByteArray(Vec<Vec<i8>>),
     String(Vec<String>),
     List(Vec<OwnedList>),
-    Compound(Vec<Vec<(String, OwnedTag)>>),
+    Compound(Vec<Vec<(CompactString, OwnedTag)>>),
     IntArray(Vec<Vec<i32>>),
     LongArray(Vec<Vec<i64>>),
 }
@@ -123,7 +125,7 @@ impl OwnedList {
     ///     &[("".into(), OwnedTag::Byte(3))],
     /// ]);
     /// ```
-    pub fn into_heterogeneous(self) -> Vec<Vec<(String, OwnedTag)>> {
+    pub fn into_heterogeneous(self) -> Vec<Vec<(CompactString, OwnedTag)>> {
         match_all!(self, |v| v
             .into_iter()
             .map(Into::into)
@@ -448,10 +450,15 @@ impl_owned_froms! {
     f64 => Double,
     Vec<i8> => ByteArray,
     String => String,
-    Vec<(String, OwnedTag)> => Compound,
     OwnedList => List,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
+}
+
+impl From<Vec<Vec<(CompactString, OwnedTag)>>> for OwnedList {
+    fn from(value: Vec<Vec<(CompactString, OwnedTag)>>) -> Self {
+        Self::Compound(value)
+    }
 }
 
 /// List of borrowed NBT tags
@@ -639,7 +646,7 @@ impl<'a> BorrowedList<'a> {
                 .iter()
                 .map(|e| {
                     e.iter()
-                        .map(|(k, v)| (k.clone().into_owned(), v.clone().into_owned()))
+                        .map(|(k, v)| (CompactString::from(&**k), v.clone().into_owned()))
                         .collect::<Vec<_>>()
                 })
                 .collect(),
@@ -1015,7 +1022,7 @@ impl<'a> CowList<'a> {
                 .map(|e| {
                     e.into_owned()
                         .into_iter()
-                        .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                        .map(|(k, v)| (k.into(), v.into_owned()))
                         .collect::<Vec<_>>()
                 })
                 .collect(),
@@ -1063,7 +1070,7 @@ impl<'a> From<CowList<'a>> for CowTag<'a> {
                     .map(|e| {
                         e.into_owned()
                             .into_iter()
-                            .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                            .map(|(k, v)| (k.into(), v.into_owned()))
                             .collect::<Vec<_>>()
                     })
                     .collect(),
@@ -1139,7 +1146,7 @@ impl PartialEq<OwnedList> for BorrowedList<'_> {
                         c.len() == d.len()
                             && c.iter()
                                 .zip(d.iter())
-                                .all(|((ck, cv), (dk, dv))| ck == dk && cv == dv)
+                                .all(|((ck, cv), (dk, dv))| **ck == **dk && cv == dv)
                     })
             }
             (A::IntArray(a), B::IntArray(b)) => a == b,
@@ -1176,7 +1183,7 @@ impl PartialEq<OwnedList> for CowList<'_> {
                         c.len() == d.len()
                             && c.iter()
                                 .zip(d.iter())
-                                .all(|((ck, cv), (dk, dv))| ck == dk && cv == dv)
+                                .all(|((ck, cv), (dk, dv))| **ck == **dk && cv == dv)
                     })
             }
             (A::IntArray(a), B::IntArray(b)) => a == b,

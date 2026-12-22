@@ -105,7 +105,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                         .map(|compound| {
                             compound
                                 .into_iter()
-                                .map(|(k, v)| (k.into_owned(), v))
+                                .map(|(k, v)| (k.into(), v))
                                 .collect()
                         })
                         .map(OwnedTag::Compound),

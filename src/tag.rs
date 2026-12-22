@@ -2,6 +2,8 @@
 
 use std::{borrow::Cow, cmp::Ordering, fmt::Display};
 
+use compact_str::CompactString;
+
 use crate::{
     list::{BorrowedList, OwnedList},
     nbt::{NbtDecodeOptions, NbtEncodeOptions},
@@ -122,7 +124,7 @@ pub enum OwnedTag {
     ByteArray(Vec<i8>),
     String(String),
     List(OwnedList),
-    Compound(Vec<(String, OwnedTag)>),
+    Compound(Vec<(CompactString, OwnedTag)>),
     IntArray(Vec<i32>),
     LongArray(Vec<i64>),
 }
@@ -157,8 +159,8 @@ impl OwnedTag {
         }
     }
 
-    pub fn wrap(self) -> Vec<(String, OwnedTag)> {
-        vec![(String::new(), self)]
+    pub fn wrap(self) -> Vec<(CompactString, OwnedTag)> {
+        vec![(CompactString::default(), self)]
     }
 
     /// ```
@@ -481,8 +483,7 @@ impl<'a> BorrowedTag<'a> {
             Self::List(v) => OwnedTag::List(v.into_owned()),
             Self::Compound(v) => v
                 .iter()
-                .cloned()
-                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .map(|(k, v)| (CompactString::from(&**k), v.clone().into_owned()))
                 .collect(),
             Self::IntArray(v) => OwnedTag::IntArray(v.to_vec()),
             Self::LongArray(v) => OwnedTag::LongArray(v.to_vec()),
@@ -939,10 +940,15 @@ impl_owned_froms! {
     f64 => Double,
     Vec<i8> => ByteArray,
     String => String,
-    Vec<(String, OwnedTag)> => Compound,
     OwnedList => List,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
+}
+
+impl From<Vec<(CompactString, OwnedTag)>> for OwnedTag {
+    fn from(value: Vec<(CompactString, OwnedTag)>) -> Self {
+        Self::Compound(value)
+    }
 }
 
 impl From<()> for OwnedTag {
@@ -1009,7 +1015,7 @@ impl PartialEq<OwnedTag> for BorrowedTag<'_> {
                 a.len() == b.len()
                     && a.iter()
                         .zip(b.iter())
-                        .all(|((ak, av), (bk, bv))| ak == bk && av == bv)
+                        .all(|((ak, av), (bk, bv))| **ak == **bk && av == bv)
             }
             (Self::IntArray(a), Rhs::IntArray(b)) => a == b,
             (Self::LongArray(a), Rhs::LongArray(b)) => a == b,
@@ -1271,8 +1277,8 @@ impl<'a> PartialOrd<CowTag<'a>> for BorrowedTag<'a> {
     }
 }
 
-impl FromIterator<(String, OwnedTag)> for OwnedTag {
-    fn from_iter<I: IntoIterator<Item = (String, OwnedTag)>>(iter: I) -> Self {
+impl FromIterator<(CompactString, OwnedTag)> for OwnedTag {
+    fn from_iter<I: IntoIterator<Item = (CompactString, OwnedTag)>>(iter: I) -> Self {
         Self::Compound(iter.into_iter().collect())
     }
 }

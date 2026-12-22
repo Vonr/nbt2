@@ -174,7 +174,7 @@ pub fn nbt_parser<'s>(
                 .map(CowTag::from),
             TagType::Compound => compound::compound_parser(options)
                 .context(StrContext::Label("compound"))
-                .map(|v| CowTag::Owned(OwnedTag::Compound(v.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())).collect()))),
+                .map(|v| CowTag::Owned(OwnedTag::Compound(v.into_iter().map(|(k, v)| (k.into(), v.into_owned())).collect()))),
             TagType::IntArray => arrays::int_array_parser(options, None)
                 .context(StrContext::Label("int array"))
                 .map(|a| match a {

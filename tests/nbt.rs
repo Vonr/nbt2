@@ -4,11 +4,9 @@ use nbt2::{nbt::parsers::compound::root_compound_parser, prelude::*};
 fn complex() {
     let parser = || {
         root_compound_parser(NbtDecodeOptions::JAVA_1_21_5).map(|(_, v)| {
-            OwnedTag::Compound(
-                v.into_iter()
-                    .map(|(k, v)| (k.into_owned(), v.into_owned()))
-                    .collect(),
-            )
+            v.into_iter()
+                .map(|(k, v)| (k.into(), v.into_owned()))
+                .collect::<OwnedTag>()
         })
     };
 
