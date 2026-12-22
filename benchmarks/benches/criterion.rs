@@ -81,7 +81,7 @@ fn bench_nbt_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
 
 fn nbt_benches(criterion: &mut Criterion) {
     let complex = std::fs::read("../tests/data/complex.dat").expect("file to exist");
-    bench_nbt_read(criterion, "large", &complex);
+    bench_nbt_read(criterion, "complex", &complex);
     let complex = nbt2::nbt::parsers::compound::root_compound_parser(NbtDecodeOptions::JAVA_1_21_5)
         .map(|(_, v)| {
             v.into_iter()
@@ -90,7 +90,7 @@ fn nbt_benches(criterion: &mut Criterion) {
         })
         .parse(&complex)
         .expect("snbt to be well formed");
-    bench_nbt_write(criterion, "large", &complex);
+    bench_nbt_write(criterion, "complex", &complex);
 }
 
 criterion_group!(benches, snbt_benches, nbt_benches);
