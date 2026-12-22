@@ -136,7 +136,7 @@ pub fn list_parser<'s>(
                 };
 
                 for _ in 0..len {
-                    vec.push(compound_parser(options, true).parse_next(input)?.into());
+                    vec.push(compound_parser(options).parse_next(input)?.into());
                 }
 
                 Ok(CowList::Compound(vec.into()))

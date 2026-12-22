@@ -172,7 +172,7 @@ pub fn nbt_parser<'s>(
             TagType::List => list::list_parser(options)
                 .context(StrContext::Label("list"))
                 .map(CowTag::from),
-            TagType::Compound => compound::compound_parser(options, false)
+            TagType::Compound => compound::compound_parser(options)
                 .context(StrContext::Label("compound"))
                 .map(|v| CowTag::Owned(OwnedTag::Compound(v.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())).collect()))),
             TagType::IntArray => arrays::int_array_parser(options, None)

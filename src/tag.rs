@@ -273,7 +273,7 @@ impl OwnedTag {
                     v.write_untagged(w, options)?;
                 }
 
-                Ok(())
+                w.write_all(&[TagType::End as u8])
             }
             Self::IntArray(v) => {
                 if options.int_arrays {
@@ -395,9 +395,11 @@ impl OwnedTag {
             Self::String(v) => size_of::<u16>() + v.len() as u64,
             Self::List(v) => v.serialized_size(),
             Self::Compound(v) => {
-                v.len() as u64 * (size_of::<TagType>() + size_of::<u16>() + size_of::<TagType>())
+                v.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
+                    + size_of::<TagType>()
                     + v.iter()
-                        .fold(0, |acc, (k, v)| acc + k.len() as u64 + v.serialized_size())
+                        .map(|(k, v)| k.len() as u64 + v.serialized_size_untagged())
+                        .sum::<u64>()
             }
             Self::IntArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i32>(),
             Self::LongArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i64>(),
@@ -591,19 +593,7 @@ impl<'a> BorrowedTag<'a> {
 
                 w.write_all(v.as_bytes())
             }
-            Self::List(v) => {
-                w.write_all(&[v.tag() as u8])?;
-                BorrowedTag::Int(
-                    i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                )
-                .write_untagged(w, options)?;
-
-                for e in v.iter() {
-                    e.write(w, options)?;
-                }
-
-                Ok(())
-            }
+            Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
                 if !options.heterogeneous_lists && v.iter().any(|e| e.0.is_empty()) {
                     return Err(Error::from(ErrorKind::InvalidData));
@@ -613,10 +603,9 @@ impl<'a> BorrowedTag<'a> {
                     w.write_all(&[e.1.tag() as u8])?;
                     BorrowedTag::String(&e.0).write_untagged(w, options)?;
                     e.1.write_untagged(w, options)?;
-                    w.write_all(&[TagType::End as u8])?;
                 }
 
-                Ok(())
+                w.write_all(&[TagType::End as u8])
             }
             Self::IntArray(v) => {
                 if options.int_arrays {
@@ -727,25 +716,25 @@ impl<'a> BorrowedTag<'a> {
         }
 
         match self {
-            BorrowedTag::End => 0,
-            BorrowedTag::Byte(_) => size_of::<i8>(),
-            BorrowedTag::Short(_) => size_of::<i16>(),
-            BorrowedTag::Int(_) => size_of::<i32>(),
-            BorrowedTag::Long(_) => size_of::<i64>(),
-            BorrowedTag::Float(_) => size_of::<f32>(),
-            BorrowedTag::Double(_) => size_of::<f64>(),
-            BorrowedTag::ByteArray(v) => size_of::<i32>() + v.len() as u64,
-            BorrowedTag::String(v) => size_of::<u16>() + v.len() as u64,
-            BorrowedTag::List(v) => {
-                size_of::<i32>() + v.iter().fold(0, |acc, x| acc + x.serialized_size())
-            }
-            BorrowedTag::Compound(v) => {
-                v.len() as u64 * (size_of::<TagType>() + size_of::<u16>() + size_of::<TagType>())
+            Self::End => 0,
+            Self::Byte(_) => size_of::<i8>(),
+            Self::Short(_) => size_of::<i16>(),
+            Self::Int(_) => size_of::<i32>(),
+            Self::Long(_) => size_of::<i64>(),
+            Self::Float(_) => size_of::<f32>(),
+            Self::Double(_) => size_of::<f64>(),
+            Self::ByteArray(v) => size_of::<i32>() + v.len() as u64,
+            Self::String(v) => size_of::<u16>() + v.len() as u64,
+            Self::List(v) => v.serialized_size(),
+            Self::Compound(v) => {
+                v.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
+                    + size_of::<TagType>()
                     + v.iter()
-                        .fold(0, |acc, (k, v)| acc + k.len() as u64 + v.serialized_size())
+                        .map(|(k, v)| k.len() as u64 + v.serialized_size_untagged())
+                        .sum::<u64>()
             }
-            BorrowedTag::IntArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i32>(),
-            BorrowedTag::LongArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i64>(),
+            Self::IntArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i32>(),
+            Self::LongArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i64>(),
         }
     }
 }

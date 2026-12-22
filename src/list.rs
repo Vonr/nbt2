@@ -342,6 +342,7 @@ impl OwnedList {
                             BorrowedTag::String(k).write_untagged(w, options)?;
                             v.write_untagged(w, options)?;
                         }
+                        w.write_all(&[TagType::End as u8])?;
                     }
                 }
                 Self::IntArray(v) => {
@@ -392,27 +393,30 @@ impl OwnedList {
                 Self::Long(v) => v.len() as u64 * size_of::<i64>(),
                 Self::Float(v) => v.len() as u64 * size_of::<f32>(),
                 Self::Double(v) => v.len() as u64 * size_of::<f64>(),
-                Self::ByteArray(v) => v.iter().map(|x| size_of::<i32>() + x.len() as u64).sum(),
-                Self::String(v) => v.iter().map(|x| x.len() as u64).sum(),
-                Self::List(v) => v.iter().map(|x| x.serialized_size()).sum(),
+                Self::ByteArray(v) => {
+                    size_of::<i32>() * v.len() as u64
+                        + v.iter().map(|x| x.len() as u64).sum::<u64>()
+                }
+                Self::String(v) => v.iter().map(|x| size_of::<i16>() + x.len() as u64).sum(),
+                Self::List(v) => v.iter().map(Self::serialized_size).sum(),
                 Self::Compound(v) => v
                     .iter()
                     .map(|c| {
-                        c.len() as u64
-                            * (size_of::<TagType>() + size_of::<u16>() + size_of::<TagType>())
+                        c.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
+                            + size_of::<TagType>()
                             + c.iter()
-                                .map(|(k, v)| k.len() as u64 + v.serialized_size())
+                                .map(|(k, v)| k.len() as u64 + v.serialized_size_untagged())
                                 .sum::<u64>()
                     })
                     .sum(),
-                Self::IntArray(v) => v
-                    .iter()
-                    .map(|x| size_of::<i32>() + x.len() as u64 * size_of::<i32>())
-                    .sum(),
-                Self::LongArray(v) => v
-                    .iter()
-                    .map(|x| size_of::<i32>() + x.len() as u64 * size_of::<i64>())
-                    .sum(),
+                Self::IntArray(v) => {
+                    size_of::<i32>() * v.len() as u64
+                        + size_of::<i32>() * v.iter().map(|x| x.len() as u64).sum::<u64>()
+                }
+                Self::LongArray(v) => {
+                    size_of::<i32>() * v.len() as u64
+                        + size_of::<i64>() * v.iter().map(|x| x.len() as u64).sum::<u64>()
+                }
             }
     }
 }

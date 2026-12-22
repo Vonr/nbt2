@@ -2,12 +2,7 @@
 
 use std::borrow::Cow;
 
-use winnow::{
-    combinator::fail,
-    error::{ContextError, StrContext},
-    prelude::*,
-    token::any,
-};
+use winnow::{combinator::fail, error::ContextError, prelude::*, token::any};
 
 use crate::{
     OwnedTag, TagType,
@@ -31,7 +26,7 @@ use crate::{
 /// # use ::nbt2::nbt::parsers::compound_parser;
 /// use ::nbt2::prelude::*;
 ///
-/// let mut parser = compound_parser(NbtDecodeOptions::JAVA_1_21_5, false);
+/// let mut parser = compound_parser(NbtDecodeOptions::JAVA_1_21_5);
 ///
 /// let result = parser.parse(&[
 ///     TagType::Byte as u8, // Value Type
@@ -69,12 +64,9 @@ use crate::{
 /// ```
 pub fn compound_parser<'s>(
     options: NbtDecodeOptions,
-    in_list: bool,
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
     move |input: &mut &'s [u8]| {
         let mut contents = Vec::new();
-
-        let mut hetero = false;
 
         loop {
             let tag = any
@@ -85,9 +77,7 @@ pub fn compound_parser<'s>(
                 break;
             }
 
-            let key = string_parser(options)
-                .verify(|s: &str| (options.heterogeneous_lists && in_list) || !s.is_empty())
-                .parse_next(input)?;
+            let key = string_parser(options).parse_next(input)?;
 
             let value = match tag {
                 TagType::Byte => numeric::byte_parser(options)
@@ -129,7 +119,7 @@ pub fn compound_parser<'s>(
                 TagType::List => list::list_parser(options)
                     .map(CowTag::from)
                     .parse_next(input),
-                TagType::Compound => compound::compound_parser(options, false)
+                TagType::Compound => compound::compound_parser(options)
                     .map(|a| a.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())))
                     .map(OwnedTag::from_iter)
                     .map(CowTag::Owned)
@@ -148,27 +138,6 @@ pub fn compound_parser<'s>(
                     .parse_next(input),
                 _ => fail.parse_next(input),
             }?;
-
-            if in_list {
-                if hetero {
-                    let mut e = ContextError::from_input(input);
-                    e.push(StrContext::Expected(
-                        "singleton compound for heterogeneous lists".into(),
-                    ));
-                    return Err(e);
-                }
-
-                if key.is_empty() {
-                    if !contents.is_empty() {
-                        let mut e = ContextError::from_input(input);
-                        e.push(StrContext::Expected(
-                            "singleton compound for heterogeneous lists".into(),
-                        ));
-                        return Err(e);
-                    }
-                    hetero = true;
-                }
-            }
 
             contents.push((key, value));
         }
@@ -237,7 +206,7 @@ pub fn root_compound_parser<'s>(
     move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         let key = string_parser(options).parse_next(input)?;
-        let values = compound_parser(options, false).parse_next(input)?;
+        let values = compound_parser(options).parse_next(input)?;
 
         Ok((key, values))
     }
@@ -294,6 +263,6 @@ pub fn unnamed_compound_parser<'s>(
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
     move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
-        compound_parser(options, false).parse_next(input)
+        compound_parser(options).parse_next(input)
     }
 }
