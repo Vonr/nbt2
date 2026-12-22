@@ -265,10 +265,6 @@ impl OwnedTag {
             }
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
-                if !options.heterogeneous_lists && v.iter().any(|e| e.0.is_empty()) {
-                    return Err(Error::from(ErrorKind::InvalidData));
-                }
-
                 for (k, v) in v.iter() {
                     w.write_all(&[v.tag() as u8])?;
                     BorrowedTag::String(k).write_untagged(w, options)?;
@@ -596,10 +592,6 @@ impl<'a> BorrowedTag<'a> {
             }
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
-                if !options.heterogeneous_lists && v.iter().any(|e| e.0.is_empty()) {
-                    return Err(Error::from(ErrorKind::InvalidData));
-                }
-
                 for e in v.iter() {
                     w.write_all(&[e.1.tag() as u8])?;
                     BorrowedTag::String(&e.0).write_untagged(w, options)?;

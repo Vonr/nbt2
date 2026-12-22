@@ -188,13 +188,6 @@ impl OwnedList {
     ) -> std::io::Result<()> {
         use std::io::{Error, ErrorKind};
 
-        if let Self::Compound(c) = self
-            && !options.heterogeneous_lists
-            && c.iter().any(|c| c.iter().any(|e| e.0.is_empty()))
-        {
-            return Err(Error::from(ErrorKind::InvalidData));
-        }
-
         w.write_all(&[self.tag() as u8])?;
 
         let len = i32::try_from(self.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
@@ -690,13 +683,6 @@ impl<'a> BorrowedList<'a> {
         options: NbtEncodeOptions,
     ) -> std::io::Result<()> {
         use std::io::{Error, ErrorKind};
-
-        if let Self::Compound(c) = self
-            && !options.heterogeneous_lists
-            && c.iter().any(|c| c.iter().any(|e| e.0.is_empty()))
-        {
-            return Err(Error::from(ErrorKind::InvalidData));
-        }
 
         w.write_all(&[self.tag() as u8])?;
 
