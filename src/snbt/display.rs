@@ -18,6 +18,7 @@ use crate::{
 /// Wrapper of an NBT value and [`SnbtEncodeOptions`] that implements [`Display`]
 ///
 /// Does not deduplicate compounds with duplicate keys, handle it before displaying if needed.
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SnbtDisplayer<T> {
     pub data: T,
     pub options: SnbtEncodeOptions,

@@ -16,6 +16,7 @@ use crate::{
 /// Represents the type of an NBT tag
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum TagType {
     End = 0,
     Byte = 1,
@@ -163,6 +164,10 @@ impl OwnedTag {
         vec![(CompactString::default(), self)]
     }
 
+    /// Writes the tag as NBT into a [`std::io::Write`].
+    ///
+    /// # Examples
+    ///
     /// ```
     /// use ::nbt2::prelude::*;
     ///
@@ -193,6 +198,9 @@ impl OwnedTag {
         self.write_untagged(w, options)
     }
 
+    /// Writes the tag as NBT into a [`std::io::Write`] without its tag type.
+    ///
+    /// # Examples
     /// ```
     /// use ::nbt2::prelude::*;
     ///
@@ -252,17 +260,19 @@ impl OwnedTag {
                 w.write_all(bytemuck::cast_slice(v))
             }
             Self::String(v) => {
+                // TODO: use a future `encode_into(&mut io::Write)`
+                let encoded = simd_cesu8::mutf8::encode(v);
+
                 w.write_all(&match options.little_endian {
-                    true => u16::try_from(v.len())
+                    true => u16::try_from(encoded.len())
                         .map_err(|_| Error::from(ErrorKind::InvalidData))?
                         .to_le_bytes(),
-                    false => u16::try_from(v.len())
+                    false => u16::try_from(encoded.len())
                         .map_err(|_| Error::from(ErrorKind::InvalidData))?
                         .to_be_bytes(),
                 })?;
 
-                // TODO: use a future `encode_into(&mut io::Write)`
-                w.write_all(&simd_cesu8::mutf8::encode(v))
+                w.write_all(&encoded)
             }
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
@@ -391,13 +401,13 @@ impl OwnedTag {
             Self::Float(_) => size_of::<f32>(),
             Self::Double(_) => size_of::<f64>(),
             Self::ByteArray(v) => size_of::<i32>() + v.len() as u64,
-            Self::String(v) => size_of::<u16>() + v.len() as u64,
+            Self::String(v) => size_of::<u16>() + mutf8_len(v) as u64,
             Self::List(v) => v.serialized_size(),
             Self::Compound(v) => {
                 v.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
                     + size_of::<TagType>()
                     + v.iter()
-                        .map(|(k, v)| k.len() as u64 + v.serialized_size_untagged())
+                        .map(|(k, v)| mutf8_len(k) as u64 + v.serialized_size_untagged())
                         .sum::<u64>()
             }
             Self::IntArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i32>(),
@@ -487,7 +497,7 @@ impl<'a> BorrowedTag<'a> {
         }
     }
 
-    /// Writes the list as NBT into a [`std::io::Write`].
+    /// Writes the tag as NBT into a [`std::io::Write`].
     ///
     /// # Examples
     ///
@@ -519,7 +529,7 @@ impl<'a> BorrowedTag<'a> {
         self.write_untagged(w, options)
     }
 
-    /// Writes the list as NBT into a [`std::io::Write`] without its tag type.
+    /// Writes the tag as NBT into a [`std::io::Write`] without its tag type.
     ///
     /// # Examples
     ///
@@ -580,17 +590,19 @@ impl<'a> BorrowedTag<'a> {
                 w.write_all(bytemuck::cast_slice(v))
             }
             Self::String(v) => {
+                // TODO: use a future `encode_into(&mut io::Write)`
+                let encoded = simd_cesu8::mutf8::encode(v);
+
                 w.write_all(&match options.little_endian {
-                    true => u16::try_from(v.len())
+                    true => u16::try_from(encoded.len())
                         .map_err(|_| Error::from(ErrorKind::InvalidData))?
                         .to_le_bytes(),
-                    false => u16::try_from(v.len())
+                    false => u16::try_from(encoded.len())
                         .map_err(|_| Error::from(ErrorKind::InvalidData))?
                         .to_be_bytes(),
                 })?;
 
-                // TODO: use a future `encode_into(&mut io::Write)`
-                w.write_all(&simd_cesu8::mutf8::encode(v))
+                w.write_all(&encoded)
             }
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
@@ -719,13 +731,13 @@ impl<'a> BorrowedTag<'a> {
             Self::Float(_) => size_of::<f32>(),
             Self::Double(_) => size_of::<f64>(),
             Self::ByteArray(v) => size_of::<i32>() + v.len() as u64,
-            Self::String(v) => size_of::<u16>() + v.len() as u64,
+            Self::String(v) => size_of::<u16>() + mutf8_len(v) as u64,
             Self::List(v) => v.serialized_size(),
             Self::Compound(v) => {
                 v.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
                     + size_of::<TagType>()
                     + v.iter()
-                        .map(|(k, v)| k.len() as u64 + v.serialized_size_untagged())
+                        .map(|(k, v)| mutf8_len(k) as u64 + v.serialized_size_untagged())
                         .sum::<u64>()
             }
             Self::IntArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i32>(),
@@ -781,7 +793,7 @@ impl<'a> CowTag<'a> {
         }
     }
 
-    /// Writes the list as NBT into a [`std::io::Write`].
+    /// Writes the tag as NBT into a [`std::io::Write`].
     ///
     /// # Examples
     ///
@@ -816,7 +828,7 @@ impl<'a> CowTag<'a> {
         }
     }
 
-    /// Writes the list as NBT into a [`std::io::Write`] without its tag.
+    /// Writes the tag as NBT into a [`std::io::Write`] without its tag.
     ///
     /// # Examples
     ///
@@ -1344,4 +1356,126 @@ impl<'a> SnbtDisplayable for &'a CowTag<'a> {
             options,
         }
     }
+}
+
+#[cfg(feature = "arbitrary")]
+mod arbitrary_impl {
+    use std::cell::Cell;
+
+    use arbitrary::Arbitrary;
+    use arbitrary::Unstructured;
+    use compact_str::CompactString;
+
+    use crate::OwnedList;
+    use crate::OwnedTag;
+
+    thread_local! {
+        static RECURSIVE_COUNT: Cell<u32> = const {
+            Cell::new(0)
+        };
+    }
+
+    impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for OwnedTag {
+        fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
+            fn get_f32(u: &mut Unstructured) -> arbitrary::Result<f32> {
+                let mut v = f32::NAN;
+                while v.is_nan() {
+                    v = Arbitrary::arbitrary(u)?;
+                }
+
+                Ok(v)
+            }
+
+            fn get_f64(u: &mut Unstructured) -> arbitrary::Result<f64> {
+                let mut v = f64::NAN;
+                while v.is_nan() {
+                    v = Arbitrary::arbitrary(u)?;
+                }
+
+                Ok(v)
+            }
+
+            arbitrary::details::with_recursive_count(u, &RECURSIVE_COUNT, |u| {
+                Ok(
+                    match (u64::from(<u32 as arbitrary::Arbitrary>::arbitrary(u)?) * 12u64) >> 32 {
+                        0u64 => OwnedTag::Byte(Arbitrary::arbitrary(u)?),
+                        1u64 => OwnedTag::Short(Arbitrary::arbitrary(u)?),
+                        2u64 => OwnedTag::Int(Arbitrary::arbitrary(u)?),
+                        3u64 => OwnedTag::Long(Arbitrary::arbitrary(u)?),
+                        4u64 => OwnedTag::Float(get_f32(u)?),
+                        5u64 => OwnedTag::Double(get_f64(u)?),
+                        6u64 => OwnedTag::ByteArray(Arbitrary::arbitrary(u)?),
+                        7u64 => OwnedTag::String(Arbitrary::arbitrary(u)?),
+                        8u64 => OwnedTag::List(Arbitrary::arbitrary(u)?),
+                        9u64 => OwnedTag::Compound(Arbitrary::arbitrary(u)?),
+                        10u64 => OwnedTag::IntArray(Arbitrary::arbitrary(u)?),
+                        11u64 => OwnedTag::LongArray(Arbitrary::arbitrary(u)?),
+                        _ => unreachable!(),
+                    },
+                )
+            })
+        }
+
+        fn size_hint(depth: usize) -> (usize, ::core::option::Option<usize>) {
+            Self::try_size_hint(depth).unwrap_or_default()
+        }
+
+        #[inline]
+        fn try_size_hint(
+            depth: usize,
+        ) -> Result<(usize, Option<usize>), arbitrary::MaxRecursionReached> {
+            use arbitrary::Arbitrary;
+            use arbitrary::size_hint::*;
+
+            Ok(and(
+                <u32 as Arbitrary>::size_hint(depth),
+                try_recursion_guard(depth, |depth| {
+                    Ok(or_all(&[
+                        Ok(and_all(&[]))?,
+                        Ok(and_all(&[<i8 as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<i16 as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<i32 as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<i64 as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<f32 as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<f64 as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<i8> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<String as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<OwnedList as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[
+                            <Vec<(CompactString, OwnedTag)> as Arbitrary>::try_size_hint(depth)?,
+                        ]))?,
+                        Ok(and_all(&[<Vec<i32> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<i64> as Arbitrary>::try_size_hint(depth)?]))?,
+                    ]))
+                })?,
+            ))
+        }
+    }
+}
+
+// TODO: replace with better function, hopefully from simd_cesu8
+pub(crate) fn mutf8_len(s: &str) -> usize {
+    let mut bytes = s.as_bytes();
+    let bytes = &mut bytes;
+    let mut len = s.len();
+
+    while !bytes.is_empty() {
+        let first = bytes[0];
+        if first <= 0x7f {
+            if first == 0x00 {
+                len += 1;
+            }
+
+            *bytes = &bytes[1..];
+        } else if first <= 0xdf {
+            *bytes = &bytes[2..];
+        } else if first <= 0xef {
+            *bytes = &bytes[3..];
+        } else {
+            len += 2;
+            *bytes = &bytes[4..];
+        }
+    }
+
+    len
 }

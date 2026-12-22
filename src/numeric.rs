@@ -6,6 +6,7 @@ use crate::{BorrowedTag, OwnedTag, TagType};
 
 /// Enum representing an integral number that is valid in NBT.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum Integral {
     Byte(i8),
     Short(i16),
@@ -155,6 +156,7 @@ impl Display for Integral {
 
 /// Enum representing an floating point number that is valid in NBT.
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum Float {
     Single(f32),
     Double(f64),

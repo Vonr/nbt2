@@ -1,0 +1,12 @@
+[package]
+name = "fuzz"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+honggfuzz = "0.5"
+nbt2 = { path = "..", features = ["arbitrary"] }
+
+[features]
+default = []
+debug = ["nbt2/debug"]

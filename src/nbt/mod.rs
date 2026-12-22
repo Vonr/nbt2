@@ -5,6 +5,7 @@ pub mod parsers;
 /// Options to control NBT decoding.
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct NbtDecodeOptions {
     /// Allows preallocating based on encoded lengths.
     pub trusted: bool,
@@ -83,6 +84,7 @@ impl NbtDecodeOptions {
 /// Options to control NBT encoding.
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct NbtEncodeOptions {
     /// Uses little endian for numbers, used by Bedrock Edition.
     pub little_endian: bool,

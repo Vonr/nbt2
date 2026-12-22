@@ -8,7 +8,7 @@ use crate::{
     BorrowedTag, OwnedTag, TagType,
     nbt::NbtEncodeOptions,
     snbt::{SnbtEncodeOptions, display::SnbtDisplayer},
-    tag::CowTag,
+    tag::{CowTag, mutf8_len},
 };
 
 macro_rules! match_all {
@@ -392,7 +392,10 @@ impl OwnedList {
                     size_of::<i32>() * v.len() as u64
                         + v.iter().map(|x| x.len() as u64).sum::<u64>()
                 }
-                Self::String(v) => v.iter().map(|x| size_of::<i16>() + x.len() as u64).sum(),
+                Self::String(v) => v
+                    .iter()
+                    .map(|x| size_of::<i16>() + mutf8_len(x) as u64)
+                    .sum(),
                 Self::List(v) => v.iter().map(Self::serialized_size).sum(),
                 Self::Compound(v) => v
                     .iter()
@@ -400,7 +403,7 @@ impl OwnedList {
                         c.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
                             + size_of::<TagType>()
                             + c.iter()
-                                .map(|(k, v)| k.len() as u64 + v.serialized_size_untagged())
+                                .map(|(k, v)| mutf8_len(k) as u64 + v.serialized_size_untagged())
                                 .sum::<u64>()
                     })
                     .sum(),
@@ -1518,5 +1521,118 @@ where
 {
     fn from_iter<I: IntoIterator<Item = E>>(iter: I) -> Self {
         Self::from(iter.into_iter().collect::<Vec<E>>())
+    }
+}
+
+#[cfg(feature = "arbitrary")]
+mod arbitrary_impl {
+    use std::cell::Cell;
+
+    use arbitrary::Arbitrary;
+    use arbitrary::Unstructured;
+    use compact_str::CompactString;
+
+    use crate::OwnedList;
+    use crate::OwnedTag;
+
+    thread_local! {
+        static RECURSIVE_COUNT: Cell<u32> = const {
+            Cell::new(0)
+        };
+    }
+
+    impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for OwnedList {
+        fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
+            fn get_f32s(u: &mut Unstructured) -> arbitrary::Result<Vec<f32>> {
+                let mut v: Vec<f32> = Arbitrary::arbitrary(u)?;
+                for e in &mut v {
+                    while e.is_nan() {
+                        *e = Arbitrary::arbitrary(u)?;
+                    }
+                }
+
+                Ok(v)
+            }
+
+            fn get_f64s(u: &mut Unstructured) -> arbitrary::Result<Vec<f64>> {
+                let mut v: Vec<f64> = Arbitrary::arbitrary(u)?;
+                for e in &mut v {
+                    while e.is_nan() {
+                        *e = Arbitrary::arbitrary(u)?;
+                    }
+                }
+
+                Ok(v)
+            }
+
+            arbitrary::details::with_recursive_count(u, &RECURSIVE_COUNT, |u| {
+                Ok(
+                    match (u64::from(<u32 as arbitrary::Arbitrary>::arbitrary(u)?) * 12u64) >> 32 {
+                        0u64 => OwnedList::Byte(u.arbitrary()?),
+                        1u64 => OwnedList::Short(u.arbitrary()?),
+                        2u64 => OwnedList::Int(u.arbitrary()?),
+                        3u64 => OwnedList::Long(u.arbitrary()?),
+                        4u64 => OwnedList::Float(get_f32s(u)?),
+                        5u64 => OwnedList::Double(get_f64s(u)?),
+                        6u64 => OwnedList::ByteArray(u.arbitrary()?),
+                        7u64 => OwnedList::String(u.arbitrary()?),
+                        8u64 => OwnedList::List(u.arbitrary()?),
+                        9u64 => OwnedList::Compound(u.arbitrary()?),
+                        10u64 => OwnedList::IntArray(u.arbitrary()?),
+                        11u64 => OwnedList::LongArray(u.arbitrary()?),
+                        _ => unreachable!(),
+                    },
+                )
+            })
+        }
+
+        fn size_hint(depth: usize) -> (usize, ::core::option::Option<usize>) {
+            Self::try_size_hint(depth).unwrap_or_default()
+        }
+
+        #[inline]
+        fn try_size_hint(
+            depth: usize,
+        ) -> ::core::result::Result<
+            (usize, ::core::option::Option<usize>),
+            arbitrary::MaxRecursionReached,
+        > {
+            use arbitrary::size_hint::*;
+
+            Ok(and(
+                <u32 as arbitrary::Arbitrary>::size_hint(depth),
+                try_recursion_guard(depth, |depth| {
+                    Ok(or_all(&[
+                        Ok(and_all(&[<Vec<()> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<i8> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<i16> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<i32> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<i64> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<f32> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<f64> as Arbitrary>::try_size_hint(depth)?]))?,
+                        Ok(and_all(&[<Vec<Vec<i8>> as Arbitrary>::try_size_hint(
+                            depth,
+                        )?]))?,
+                        Ok(and_all(&[<Vec<String> as Arbitrary>::try_size_hint(
+                            depth,
+                        )?]))?,
+                        Ok(and_all(&[<Vec<OwnedList> as Arbitrary>::try_size_hint(
+                            depth,
+                        )?]))?,
+                        Ok(and_all(&[
+                            <Vec<Vec<(CompactString, OwnedTag)>> as Arbitrary>::try_size_hint(
+                                depth,
+                            )?,
+                        ]))?,
+                        Ok(and_all(&[<Vec<Vec<i32>> as Arbitrary>::try_size_hint(
+                            depth,
+                        )?]))?,
+                        Ok(and_all(&[<Vec<Vec<i64>> as Arbitrary>::try_size_hint(
+                            depth,
+                        )?]))?,
+                    ]))
+                })?,
+            ))
+        }
     }
 }

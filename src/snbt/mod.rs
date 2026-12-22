@@ -6,6 +6,7 @@ pub mod parsers;
 /// Options to control SNBT decoding.
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SnbtDecodeOptions {
     /// Allows basic escape sequences in strings (`\'`, `\"`, and `\\`).
     ///
@@ -142,6 +143,7 @@ impl SnbtDecodeOptions {
 /// Options to control SNBT encoding.
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
+#[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SnbtEncodeOptions {
     /// Allows int arrays.
     ///

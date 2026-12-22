@@ -4,3 +4,6 @@
 /benchmarks/perf.data
 /benchmarks/perf.data.old
 /benchmarks/profile.json.gz
+/fuzz/hfuzz_target
+/fuzz/hfuzz_workspace/fuzz
+/fuzz/target
