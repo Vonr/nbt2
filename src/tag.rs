@@ -261,7 +261,8 @@ impl OwnedTag {
                         .to_be_bytes(),
                 })?;
 
-                w.write_all(v.as_bytes())
+                // TODO: use a future `encode_into(&mut io::Write)`
+                w.write_all(&simd_cesu8::mutf8::encode(v))
             }
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
@@ -588,7 +589,8 @@ impl<'a> BorrowedTag<'a> {
                         .to_be_bytes(),
                 })?;
 
-                w.write_all(v.as_bytes())
+                // TODO: use a future `encode_into(&mut io::Write)`
+                w.write_all(&simd_cesu8::mutf8::encode(v))
             }
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
