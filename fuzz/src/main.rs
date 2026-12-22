@@ -24,12 +24,16 @@ fn main() {
 
             let parsed =
                 nbt_parser(NbtDecodeOptions::JAVA_1_21_5.with_deduplicate_compounds(false))
-                    .map(CowTag::into_owned)
                     .parse(&buf)
                     .unwrap();
             assert_eq!(tag, parsed);
         });
     }
+}
+
+#[allow(unused)]
+mod utils {
+    use super::*;
 
     fn dedup_tag(tag: &mut OwnedTag) {
         match tag {
