@@ -30,8 +30,6 @@ pub trait SnbtDisplayable: Sized {
 }
 
 trait WriteExt: Sized {
-    fn debug_str(self, v: &str) -> std::fmt::Result;
-
     fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result;
 
     fn write_comma(self) -> std::fmt::Result {
@@ -54,10 +52,6 @@ trait WriteExt: Sized {
 }
 
 impl WriteExt for &mut Formatter<'_> {
-    fn debug_str(self, v: &str) -> std::fmt::Result {
-        std::fmt::Debug::fmt(v, self)
-    }
-
     fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result {
         self.write_str(match self.alternate() {
             true => alt,
@@ -98,7 +92,7 @@ impl WriteExt for &mut Formatter<'_> {
                 self.write_str("{")?;
 
                 let inner = |f: &mut Formatter<'_>, k: &'a str, v: &'a V| -> std::fmt::Result {
-                    f.debug_str(k)?;
+                    std::fmt::Debug::fmt(k, f)?;
                     f.write_str_alt(":", ": ")?;
                     v.display(options).fmt(f)
                 };
@@ -145,7 +139,7 @@ impl Display for SnbtDisplayer<&OwnedTag> {
                 f.write_iter(v)?;
                 f.write_str("]")
             }
-            OwnedTag::String(v) => f.debug_str(v),
+            OwnedTag::String(v) => std::fmt::Debug::fmt(v, f),
             OwnedTag::List(v) => v.display(self.options).fmt(f),
             OwnedTag::Compound(v) => f.write_compound(v, self.options),
             OwnedTag::IntArray(v) => {
@@ -189,7 +183,7 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                 f.write_iter(v)?;
                 f.write_str("]")
             }
-            BorrowedTag::String(v) => f.debug_str(v),
+            BorrowedTag::String(v) => std::fmt::Debug::fmt(v, f),
             BorrowedTag::List(v) => {
                 f.write_str("[")?;
                 if v.is_empty() {
@@ -374,10 +368,10 @@ impl Display for SnbtDisplayer<&OwnedList> {
             OwnedList::String(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.debug_str(first)?;
+                    std::fmt::Debug::fmt(first, f)?;
                     for e in iter {
                         f.write_comma()?;
-                        f.debug_str(e)?;
+                        std::fmt::Debug::fmt(e, f)?;
                     }
                 }
 
@@ -469,10 +463,10 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
             BorrowedList::String(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.debug_str(first)?;
+                    std::fmt::Debug::fmt(first, f)?;
                     for e in iter {
                         f.write_comma()?;
-                        f.debug_str(e)?;
+                        std::fmt::Debug::fmt(e, f)?;
                     }
                 }
 
@@ -565,10 +559,10 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             CowList::String(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.debug_str(first)?;
+                    std::fmt::Debug::fmt(first, f)?;
                     for e in iter {
                         f.write_comma()?;
-                        f.debug_str(e)?;
+                        std::fmt::Debug::fmt(e, f)?;
                     }
                 }
 
