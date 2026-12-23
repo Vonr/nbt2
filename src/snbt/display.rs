@@ -262,11 +262,10 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                                     let len = 1 + v.as_bytes()[1..]
                                         .iter()
                                         .take_while(|&&c| {
-                                            escape
+                                            !(escape
                                                 && (c == b'\\'
-                                                    || quote_char.is_some_and(|q| q as u8 == c))
-                                                && !extended_escape
-                                                && (b' '..=b'~').contains(&c)
+                                                    || quote_char.is_some_and(|q| q as u8 == c)))
+                                                && (!extended_escape || (b' '..=b'~').contains(&c))
                                         })
                                         .count();
                                     f.write_str(&v[..len])?;
