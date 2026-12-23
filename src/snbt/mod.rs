@@ -145,6 +145,11 @@ impl SnbtDecodeOptions {
 #[derive(Clone, Copy, Default, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct SnbtEncodeOptions {
+    /// Escapes basic sequences in strings (`\'`, `\"`, and `\\`).
+    ///
+    /// Since Java 1.0.0.
+    pub escape_sequences: bool,
+
     /// Allows int arrays.
     ///
     /// Since Java 1.2.1.
@@ -155,17 +160,32 @@ pub struct SnbtEncodeOptions {
     /// Since Java 1.12.0.
     pub long_arrays: bool,
 
+    /// Allows strings with single quotes.
+    ///
+    /// Since Java 1.14.0.
+    pub single_quotes: bool,
+
     /// Represent singleton compound tags with empty keys in lists as their singleton value.
     ///
     /// Since Java 1.21.5.
     pub heterogeneous_lists: bool,
+
+    /// Escape extended sequences in strings (`\xNN`, `\uNNNN`, `\UNNNNNNNN`, `\N{Name}`, `\b`, `\s`, `\t`, `\n`, `\f`, and `\r`).
+    ///
+    /// Requires [`Self::escape_sequences`] to be `true` in order to be effective.
+    ///
+    /// Since Java 1.21.5.
+    pub extended_escape_sequences: bool,
 }
 
 impl SnbtEncodeOptions {
     pub const JAVA_1_0_0: Self = Self {
+        escape_sequences: true,
         int_arrays: false,
         long_arrays: false,
+        single_quotes: false,
         heterogeneous_lists: false,
+        extended_escape_sequences: false,
     };
 
     pub const JAVA_1_2_1: Self = Self {
@@ -178,8 +198,14 @@ impl SnbtEncodeOptions {
         ..Self::JAVA_1_2_1
     };
 
+    pub const JAVA_1_14_0: Self = Self {
+        single_quotes: true,
+        ..Self::JAVA_1_12_0
+    };
+
     pub const JAVA_1_21_5: Self = Self {
         heterogeneous_lists: true,
+        extended_escape_sequences: true,
         ..Self::JAVA_1_12_0
     };
 }

@@ -37,7 +37,6 @@ pub fn list_parser<'s>(
 ) -> impl Parser<&'s str, OwnedList, ContextError> {
     move |input: &mut &'s str| {
         '['.parse_next(input)?;
-        ws.parse_next(input)?;
 
         let mut elements: OwnedList = OwnedList::End(Vec::new());
         let mut heterogeneous = false;
@@ -118,6 +117,17 @@ pub fn list_parser<'s>(
                     }
                     (OwnedList::LongArray(list), OwnedTag::LongArray(v)) => {
                         list.push(v);
+                    }
+                    (OwnedList::Compound(list), elem) => {
+                        if !options.heterogeneous_lists {
+                            let mut e = ContextError::from_input(input);
+                            e.push(StrContext::Label(
+                                "type (support for heterogeneous lists not enabled)",
+                            ));
+                            return Err(e);
+                        }
+                        heterogeneous = true;
+                        list.push(elem.wrap());
                     }
                     (_, elem) => {
                         if !options.heterogeneous_lists {

@@ -3,6 +3,14 @@ name = "fuzz"
 version = "0.1.0"
 edition = "2024"
 
+[[bin]]
+name = "tags"
+path = "src/tags.rs"
+
+[[bin]]
+name = "strings"
+path = "src/strings.rs"
+
 [dependencies]
 honggfuzz = "0.5"
 nbt2 = { path = "..", features = ["arbitrary"] }

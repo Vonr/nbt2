@@ -32,7 +32,7 @@ macro_rules! match_all {
 }
 
 /// List of owned NBT tags
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Debug)]
 pub enum OwnedList {
     End(Vec<()>),
     Byte(Vec<i8>),
@@ -458,7 +458,7 @@ impl From<Vec<Vec<(CompactString, OwnedTag)>>> for OwnedList {
 }
 
 /// List of borrowed NBT tags
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum BorrowedList<'a> {
     End(&'a [()]),
     Byte(&'a [i8]),
@@ -809,7 +809,7 @@ impl_borrowed_froms! {
 }
 
 /// List of owned or borrowed NBT tags
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Debug)]
 pub enum CowList<'a> {
     End(Cow<'a, [()]>),
     Byte(Cow<'a, [i8]>),
@@ -1546,7 +1546,7 @@ mod arbitrary_impl {
             fn get_f32s(u: &mut Unstructured) -> arbitrary::Result<Vec<f32>> {
                 let mut v: Vec<f32> = Arbitrary::arbitrary(u)?;
                 for e in &mut v {
-                    while e.is_nan() {
+                    while !e.is_finite() {
                         *e = Arbitrary::arbitrary(u)?;
                     }
                 }
@@ -1557,7 +1557,7 @@ mod arbitrary_impl {
             fn get_f64s(u: &mut Unstructured) -> arbitrary::Result<Vec<f64>> {
                 let mut v: Vec<f64> = Arbitrary::arbitrary(u)?;
                 for e in &mut v {
-                    while e.is_nan() {
+                    while !e.is_finite() {
                         *e = Arbitrary::arbitrary(u)?;
                     }
                 }
@@ -1565,21 +1565,36 @@ mod arbitrary_impl {
                 Ok(v)
             }
 
+            fn get_compounds(
+                u: &mut Unstructured,
+            ) -> arbitrary::Result<Vec<Vec<(CompactString, OwnedTag)>>> {
+                'outer: loop {
+                    let vs: Vec<Vec<(CompactString, OwnedTag)>> = Arbitrary::arbitrary(u)?;
+                    for v in &vs {
+                        if v.len() > 1 && v.iter().any(|(k, _)| k.is_empty()) {
+                            continue 'outer;
+                        }
+                    }
+
+                    return Ok(vs);
+                }
+            }
+
             arbitrary::details::with_recursive_count(u, &RECURSIVE_COUNT, |u| {
                 Ok(
                     match (u64::from(<u32 as arbitrary::Arbitrary>::arbitrary(u)?) * 12u64) >> 32 {
-                        0u64 => OwnedList::Byte(u.arbitrary()?),
-                        1u64 => OwnedList::Short(u.arbitrary()?),
-                        2u64 => OwnedList::Int(u.arbitrary()?),
-                        3u64 => OwnedList::Long(u.arbitrary()?),
+                        0u64 => OwnedList::Byte(Arbitrary::arbitrary(u)?),
+                        1u64 => OwnedList::Short(Arbitrary::arbitrary(u)?),
+                        2u64 => OwnedList::Int(Arbitrary::arbitrary(u)?),
+                        3u64 => OwnedList::Long(Arbitrary::arbitrary(u)?),
                         4u64 => OwnedList::Float(get_f32s(u)?),
                         5u64 => OwnedList::Double(get_f64s(u)?),
-                        6u64 => OwnedList::ByteArray(u.arbitrary()?),
-                        7u64 => OwnedList::String(u.arbitrary()?),
-                        8u64 => OwnedList::List(u.arbitrary()?),
-                        9u64 => OwnedList::Compound(u.arbitrary()?),
-                        10u64 => OwnedList::IntArray(u.arbitrary()?),
-                        11u64 => OwnedList::LongArray(u.arbitrary()?),
+                        6u64 => OwnedList::ByteArray(Arbitrary::arbitrary(u)?),
+                        7u64 => OwnedList::String(Arbitrary::arbitrary(u)?),
+                        8u64 => OwnedList::List(Arbitrary::arbitrary(u)?),
+                        9u64 => OwnedList::Compound(get_compounds(u)?),
+                        10u64 => OwnedList::IntArray(Arbitrary::arbitrary(u)?),
+                        11u64 => OwnedList::LongArray(Arbitrary::arbitrary(u)?),
                         _ => unreachable!(),
                     },
                 )
@@ -1633,6 +1648,69 @@ mod arbitrary_impl {
                     ]))
                 })?,
             ))
+        }
+    }
+}
+
+impl PartialEq for OwnedList {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::End(l), Self::End(r)) => l == r,
+            (Self::Byte(l), Self::Byte(r)) => l == r,
+            (Self::Short(l), Self::Short(r)) => l == r,
+            (Self::Int(l), Self::Int(r)) => l == r,
+            (Self::Long(l), Self::Long(r)) => l == r,
+            (Self::Float(l), Self::Float(r)) => l == r,
+            (Self::Double(l), Self::Double(r)) => l == r,
+            (Self::ByteArray(l), Self::ByteArray(r)) => l == r,
+            (Self::String(l), Self::String(r)) => l == r,
+            (Self::List(l), Self::List(r)) => l == r,
+            (Self::Compound(l), Self::Compound(r)) => l == r,
+            (Self::IntArray(l), Self::IntArray(r)) => l == r,
+            (Self::LongArray(l), Self::LongArray(r)) => l == r,
+            _ => self.is_empty() && other.is_empty(),
+        }
+    }
+}
+
+impl PartialEq for BorrowedList<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::End(l), Self::End(r)) => l == r,
+            (Self::Byte(l), Self::Byte(r)) => l == r,
+            (Self::Short(l), Self::Short(r)) => l == r,
+            (Self::Int(l), Self::Int(r)) => l == r,
+            (Self::Long(l), Self::Long(r)) => l == r,
+            (Self::Float(l), Self::Float(r)) => l == r,
+            (Self::Double(l), Self::Double(r)) => l == r,
+            (Self::ByteArray(l), Self::ByteArray(r)) => l == r,
+            (Self::String(l), Self::String(r)) => l == r,
+            (Self::List(l), Self::List(r)) => l == r,
+            (Self::Compound(l), Self::Compound(r)) => l == r,
+            (Self::IntArray(l), Self::IntArray(r)) => l == r,
+            (Self::LongArray(l), Self::LongArray(r)) => l == r,
+            _ => self.is_empty() && other.is_empty(),
+        }
+    }
+}
+
+impl PartialEq for CowList<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::End(l), Self::End(r)) => l == r,
+            (Self::Byte(l), Self::Byte(r)) => l == r,
+            (Self::Short(l), Self::Short(r)) => l == r,
+            (Self::Int(l), Self::Int(r)) => l == r,
+            (Self::Long(l), Self::Long(r)) => l == r,
+            (Self::Float(l), Self::Float(r)) => l == r,
+            (Self::Double(l), Self::Double(r)) => l == r,
+            (Self::ByteArray(l), Self::ByteArray(r)) => l == r,
+            (Self::String(l), Self::String(r)) => l == r,
+            (Self::List(l), Self::List(r)) => l == r,
+            (Self::Compound(l), Self::Compound(r)) => l == r,
+            (Self::IntArray(l), Self::IntArray(r)) => l == r,
+            (Self::LongArray(l), Self::LongArray(r)) => l == r,
+            _ => self.is_empty() && other.is_empty(),
         }
     }
 }

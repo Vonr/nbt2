@@ -161,7 +161,10 @@ impl OwnedTag {
     }
 
     pub fn wrap(self) -> Vec<(CompactString, OwnedTag)> {
-        vec![(CompactString::default(), self)]
+        match self {
+            Self::Compound(compound) => compound,
+            _ => vec![(CompactString::default(), self)],
+        }
     }
 
     /// Writes the tag as NBT into a [`std::io::Write`].
@@ -1380,7 +1383,7 @@ mod arbitrary_impl {
             fn get_f32(u: &mut Unstructured) -> arbitrary::Result<f32> {
                 loop {
                     let v: f32 = Arbitrary::arbitrary(u)?;
-                    if !v.is_nan() {
+                    if v.is_finite() {
                         return Ok(v);
                     }
                 }
@@ -1389,7 +1392,18 @@ mod arbitrary_impl {
             fn get_f64(u: &mut Unstructured) -> arbitrary::Result<f64> {
                 loop {
                     let v: f64 = Arbitrary::arbitrary(u)?;
-                    if !v.is_nan() {
+                    if v.is_finite() {
+                        return Ok(v);
+                    }
+                }
+            }
+
+            fn get_compound(
+                u: &mut Unstructured,
+            ) -> arbitrary::Result<Vec<(CompactString, OwnedTag)>> {
+                loop {
+                    let v: Vec<(CompactString, OwnedTag)> = Arbitrary::arbitrary(u)?;
+                    if v.iter().all(|(k, _)| !k.is_empty()) {
                         return Ok(v);
                     }
                 }
@@ -1407,7 +1421,7 @@ mod arbitrary_impl {
                         6u64 => OwnedTag::ByteArray(Arbitrary::arbitrary(u)?),
                         7u64 => OwnedTag::String(Arbitrary::arbitrary(u)?),
                         8u64 => OwnedTag::List(Arbitrary::arbitrary(u)?),
-                        9u64 => OwnedTag::Compound(Arbitrary::arbitrary(u)?),
+                        9u64 => OwnedTag::Compound(get_compound(u)?),
                         10u64 => OwnedTag::IntArray(Arbitrary::arbitrary(u)?),
                         11u64 => OwnedTag::LongArray(Arbitrary::arbitrary(u)?),
                         _ => unreachable!(),

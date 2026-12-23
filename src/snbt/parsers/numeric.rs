@@ -49,7 +49,7 @@ pub fn byte_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
 ) -> impl Parser<&'s str, i8, ContextError> {
-    move |input: &mut &'s str| {
+    trace("byte", move |input: &mut &'s str| {
         if opt(Caseless("true")).parse_next(input)?.is_some() {
             return Ok(1);
         } else if opt(Caseless("false")).parse_next(input)?.is_some() {
@@ -86,7 +86,7 @@ pub fn byte_parser<'s>(
             }
             .map_err(|e| ContextError::from_external_error(input, e))
         }
-    }
+    })
 }
 
 /// Parses an SNBT short.
@@ -120,7 +120,7 @@ pub fn short_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
 ) -> impl Parser<&'s str, i16, ContextError> {
-    move |input: &mut &'s str| {
+    trace("short", move |input: &mut &'s str| {
         let ParsedInnerInteger {
             digits,
             is_negative,
@@ -160,7 +160,7 @@ pub fn short_parser<'s>(
             }
             .map_err(|e| ContextError::from_external_error(input, e))
         }
-    }
+    })
 }
 
 /// Parses an SNBT int.
@@ -184,7 +184,7 @@ pub fn int_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
 ) -> impl Parser<&'s str, i32, ContextError> {
-    move |input: &mut &'s str| {
+    trace("int", move |input: &mut &'s str| {
         let ParsedInnerInteger {
             digits,
             is_negative,
@@ -222,7 +222,7 @@ pub fn int_parser<'s>(
             }
             .map_err(|e| ContextError::from_external_error(input, e))
         }
-    }
+    })
 }
 
 /// Parses an SNBT long.
@@ -248,7 +248,7 @@ pub fn long_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
 ) -> impl Parser<&'s str, i64, ContextError> {
-    move |input: &mut &'s str| {
+    trace("long", move |input: &mut &'s str| {
         let ParsedInnerInteger {
             digits,
             is_negative,
@@ -291,7 +291,7 @@ pub fn long_parser<'s>(
             }
             .map_err(|e| ContextError::from_external_error(input, e))
         }
-    }
+    })
 }
 
 /// Parses an SNBT byte, short, int, or long.
@@ -322,12 +322,14 @@ pub fn long_parser<'s>(
 pub fn integral_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Integral, ContextError> {
-    move |input: &mut &'s str| {
-        if opt(Caseless("true")).parse_next(input)?.is_some() {
-            return Ok(Integral::Byte(1));
-        } else if opt(Caseless("false")).parse_next(input)?.is_some() {
-            return Ok(Integral::Byte(0));
-        }
+    trace("integral", move |input: &mut &'s str| {
+        if let Some(b) = opt(dispatch! { peek(any);
+            't' | 'T' => terminated(Caseless("true"), alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void()))).value(Integral::Byte(1)),
+            'f' | 'F' => terminated(Caseless("false"), alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void()))).value(Integral::Byte(0)),
+            _ => fail
+        }).parse_next(input)? {
+            return Ok(b)
+        };
 
         let ParsedInnerInteger {
             radix,
@@ -413,7 +415,7 @@ pub fn integral_parser<'s>(
             }
             .map_err(|e| ContextError::from_external_error(input, e))
         }
-    }
+    })
 }
 
 pub(crate) fn integer_inner<'s>(
@@ -549,7 +551,7 @@ pub(crate) fn integer_inner<'s>(
 /// assert_eq!(parser.parse("6_0E-1d"), Ok(6.0_f64));
 /// ```
 pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64, ContextError> {
-    move |input: &mut &'s str| {
+    trace("double", move |input: &mut &'s str| {
         let initial = *input;
 
         let digitn = |options: SnbtDecodeOptions, n| {
@@ -601,7 +603,7 @@ pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64
         }
 
         fast_float2::parse(slice).map_err(|e| ContextError::from_external_error(input, e))
-    }
+    })
 }
 
 /// Parses an SNBT float.
@@ -621,7 +623,7 @@ pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64
 /// assert_eq!(parser.parse("6_0E-1f"), Ok(6.0_f32));
 /// ```
 pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32, ContextError> {
-    move |input: &mut &'s str| {
+    trace("float", move |input: &mut &'s str| {
         let initial = *input;
 
         let digitn = |options: SnbtDecodeOptions, n| {
@@ -665,7 +667,7 @@ pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32,
         one_of(('f', 'F')).parse_next(input)?;
 
         fast_float2::parse(slice).map_err(|e| ContextError::from_external_error(input, e))
-    }
+    })
 }
 
 /// Parses an SNBT float or double.

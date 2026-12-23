@@ -1,7 +1,7 @@
 //! Parsers for SNBT operators.
 
 use winnow::{
-    ascii::hex_digit1,
+    ascii::{Caseless, hex_digit1},
     combinator::*,
     error::{ContextError, FromExternalError, StrContext},
     prelude::*,
@@ -53,8 +53,8 @@ pub fn bool_operator_parser<'s>(
         ws.parse_next(input)?;
 
         let v = alt((
-            "true".value(true),
-            "false".value(false),
+            Caseless("true").value(true),
+            Caseless("false").value(false),
             integral_parser(options).map(|n| i64::from(n) != 0),
             floating_parser(options).map(|n| f64::from(n) != 0_f64),
         ))

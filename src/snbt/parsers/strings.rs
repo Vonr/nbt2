@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use winnow::{
-    Result,
+    LocatingSlice, Result,
     combinator::*,
     error::{
         ContextError, ParserError,
@@ -36,10 +36,13 @@ use crate::snbt::SnbtDecodeOptions;
 pub fn string_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
-    dispatch!(peek(any);
-        '"' => quoted_string_parser(options),
-        '\'' if options.single_quotes => quoted_string_parser(options),
-        _ => unquoted_string_parser(options),
+    trace(
+        "string",
+        dispatch!(peek(any);
+            '"' => quoted_string_parser(options),
+            '\'' if options.single_quotes => quoted_string_parser(options),
+            _ => unquoted_string_parser(options),
+        ),
     )
 }
 
@@ -56,6 +59,8 @@ pub fn string_parser<'s>(
 /// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok("double quoted".into()));
 /// assert_eq!(parser.parse(&mut "'single quoted'"), Ok("single quoted".into()));
 /// assert_eq!(parser.parse(&mut "'new\nline'"), Ok("new\nline".into()));
+/// assert_eq!(parser.parse(&mut "\"\""), Ok("".into()));
+/// assert_eq!(parser.parse(&mut "\"\0\""), Ok("\0".into()));
 ///
 /// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
 /// assert!(parser.parse(&mut "unquoted").is_err());
@@ -63,7 +68,7 @@ pub fn string_parser<'s>(
 pub fn quoted_string_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
-    move |input: &mut &'s str| {
+    trace("quoted string", move |input: &mut &'s str| {
         let quote = one_of(('"', '\''))
             .context(StrContext::Expected(StrContextValue::Description(
                 "quote character",
@@ -95,7 +100,7 @@ pub fn quoted_string_parser<'s>(
                 }
             }
         }
-    }
+    })
 }
 
 /// Parses an SNBT unquoted string
@@ -115,23 +120,25 @@ pub fn quoted_string_parser<'s>(
 pub fn unquoted_string_parser<'s>(
     _options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
-    move |input: &mut &'s str| {
+    trace("unquoted string", move |input: &mut &'s str| {
         let bytes = &mut (*input).as_bytes();
-        let res = take_while(1.., char_may_be_unquoted)
+        let span = take_while(1.., char_may_be_unquoted)
             .verify(|s: &[u8]| char_may_start_unquoted(s[0]))
-            .try_map(str::from_utf8)
-            .map(Cow::Borrowed)
-            .parse_next(bytes)?;
-        *input = &input[input.len() - bytes.len()..];
+            .span()
+            .parse_next(&mut LocatingSlice::new(*bytes))?;
+
+        let len = span.len();
+        let res = Cow::Borrowed(&input[span]);
+        *input = &input[len..];
 
         Ok(res)
-    }
+    })
 }
 
 fn escape_sequence_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, char, ContextError> {
-    move |input: &mut &'s str| {
+    trace("escape sequence", move |input: &mut &'s str| {
         if !options.escape_sequences {
             fail.parse_next(input)?;
         }
@@ -156,15 +163,15 @@ fn escape_sequence_parser<'s>(
                 .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
                 .parse_next(input),
             'u' if extended => hex_as_char::<4>
-                .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
+                .context(StrContext::Expected("exactly 4 hexadecimal digits".into()))
                 .parse_next(input),
             'U' if extended => hex_as_char::<8>
-                .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
+                .context(StrContext::Expected("exactly 8 hexadecimal digits".into()))
                 .parse_next(input),
             'N' if extended => delimited('{', parse_unicode_name, '}').parse_next(input),
             _ => Err(ParserError::from_input(input)),
         }
-    }
+    })
 }
 
 fn hex_as_char<const LEN: usize>(input: &mut &str) -> winnow::Result<char> {
@@ -182,11 +189,11 @@ fn parse_unicode_name(input: &mut &str) -> Result<char> {
         .parse_next(input)
 }
 
-fn char_may_be_unquoted(c: u8) -> bool {
+pub(crate) fn char_may_be_unquoted(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'-' || c == b'+' || c == b'.' || c == b'_'
 }
 
-fn char_may_start_unquoted(c: u8) -> bool {
+pub(crate) fn char_may_start_unquoted(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'_'
 }
 

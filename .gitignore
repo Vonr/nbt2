@@ -6,6 +6,6 @@
 /benchmarks/profile.json.gz
 /benchmarks/Cargo.lock
 /fuzz/hfuzz_target
-/fuzz/hfuzz_workspace/fuzz
+/fuzz/hfuzz_workspace
 /fuzz/target
 /fuzz/Cargo.lock
