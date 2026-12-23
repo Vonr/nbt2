@@ -35,7 +35,7 @@ use crate::{
 pub fn list_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, OwnedList, ContextError> {
-    move |input: &mut &'s str| {
+    trace("list", move |input: &mut &'s str| {
         '['.parse_next(input)?;
 
         let mut elements: OwnedList = OwnedList::End(Vec::new());
@@ -161,5 +161,5 @@ pub fn list_parser<'s>(
         ']'.parse_next(input)?;
 
         Ok(elements)
-    }
+    })
 }

@@ -41,7 +41,7 @@ use crate::snbt::{
 pub fn bool_operator_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, bool, ContextError> {
-    move |input: &mut &'s str| {
+    trace("bool operator", move |input: &mut &'s str| {
         if !options.bool_operator {
             fail.context(StrContext::Label(
                 "type (support for bool operator not enabled)",
@@ -64,7 +64,7 @@ pub fn bool_operator_parser<'s>(
         ')'.parse_next(input)?;
 
         Ok(v)
-    }
+    })
 }
 
 /// Parses a `uuid(str) -> [I; 4]` operator which converts a UUID string into an `[i32; 4]`
@@ -88,7 +88,7 @@ pub fn bool_operator_parser<'s>(
 pub fn uuid_operator_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, [i32; 4], ContextError> {
-    move |input: &mut &'s str| {
+    trace("uuid operator", move |input: &mut &'s str| {
         if !options.bool_operator {
             let mut e = ContextError::from_input(input);
             e.push(StrContext::Label(
@@ -146,5 +146,5 @@ pub fn uuid_operator_parser<'s>(
         let [c, d] = bytemuck::cast(lsb.to_be_bytes());
 
         Ok([a, b, c, d].map(i32::from_be_bytes))
-    }
+    })
 }

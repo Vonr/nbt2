@@ -76,8 +76,8 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                             .context(StrContext::Label("floating point number"))
                             .map(OwnedTag::from),
                     )),
-                    't' | 'T' => terminated(Caseless("true"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(1)),
-                    'f' | 'F' => terminated(Caseless("false"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(0)),
+                    't' | 'T' => trace("true", terminated(Caseless("true"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(1))),
+                    'f' | 'F' => trace("false", terminated(Caseless("false"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(0))),
                     'b' if options.bool_operator => bool_operator_parser(options)
                         .context(StrContext::Label("bool operator"))
                         .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),

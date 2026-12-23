@@ -38,7 +38,7 @@ use crate::{
 pub fn compound_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Vec<(Cow<'s, str>, OwnedTag)>, ContextError> {
-    move |input: &mut &'s str| {
+    trace("compound", move |input: &mut &'s str| {
         '{'.parse_next(input)?;
 
         let mut key_parser = string_parser(options).verify(|s: &Cow<'_, str>| !s.is_empty());
@@ -70,5 +70,5 @@ pub fn compound_parser<'s>(
         }
 
         Ok(contents)
-    }
+    })
 }
