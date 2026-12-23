@@ -60,7 +60,7 @@ pub use strings::{quoted_string_parser, string_parser, unquoted_string_parser};
 /// assert_eq!(parser.parse("truee"), Ok(OwnedTag::String("truee".into())));
 /// ```
 pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, OwnedTag, ContextError> {
-    move |input: &mut &str| {
+    trace("snbt", move |input: &mut &str| {
         delimited(
             ws,
             alt((
@@ -76,8 +76,8 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                             .context(StrContext::Label("floating point number"))
                             .map(OwnedTag::from),
                     )),
-                    't' | 'T' => terminated(Caseless("true"), alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void()))).value(OwnedTag::Byte(1)),
-                    'f' | 'F' => terminated(Caseless("false"), alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void()))).value(OwnedTag::Byte(0)),
+                    't' | 'T' => terminated(Caseless("true"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(1)),
+                    'f' | 'F' => terminated(Caseless("false"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(0)),
                     'b' if options.bool_operator => bool_operator_parser(options)
                         .context(StrContext::Label("bool operator"))
                         .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),
@@ -119,7 +119,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
             ws,
         )
         .parse_next(input)
-    }
+    })
 }
 
 pub(crate) fn ws(s: &mut &str) -> winnow::Result<()> {

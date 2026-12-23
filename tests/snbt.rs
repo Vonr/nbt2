@@ -59,3 +59,16 @@ fn weird_numbers() {
     assert_eq!(parser.parse("0XFBA"), Ok(OwnedTag::Int(4026)));
     assert_eq!(parser.parse("0B11S"), Ok(OwnedTag::Short(3)));
 }
+
+#[test]
+fn fuzzer_findings() {
+    let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
+
+    assert_eq!(
+        parser.parse("[true,1]"),
+        Ok(OwnedTag::List(OwnedList::Compound(vec![
+            vec![("".into(), OwnedTag::Byte(1))],
+            vec![("".into(), OwnedTag::Int(1))],
+        ])))
+    );
+}
