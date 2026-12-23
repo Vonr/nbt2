@@ -1378,21 +1378,21 @@ mod arbitrary_impl {
     impl<'arbitrary> arbitrary::Arbitrary<'arbitrary> for OwnedTag {
         fn arbitrary(u: &mut arbitrary::Unstructured<'arbitrary>) -> arbitrary::Result<Self> {
             fn get_f32(u: &mut Unstructured) -> arbitrary::Result<f32> {
-                let mut v = f32::NAN;
-                while v.is_nan() {
-                    v = Arbitrary::arbitrary(u)?;
+                loop {
+                    let v: f32 = Arbitrary::arbitrary(u)?;
+                    if !v.is_nan() {
+                        return Ok(v);
+                    }
                 }
-
-                Ok(v)
             }
 
             fn get_f64(u: &mut Unstructured) -> arbitrary::Result<f64> {
-                let mut v = f64::NAN;
-                while v.is_nan() {
-                    v = Arbitrary::arbitrary(u)?;
+                loop {
+                    let v: f64 = Arbitrary::arbitrary(u)?;
+                    if !v.is_nan() {
+                        return Ok(v);
+                    }
                 }
-
-                Ok(v)
             }
 
             arbitrary::details::with_recursive_count(u, &RECURSIVE_COUNT, |u| {
