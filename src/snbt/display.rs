@@ -225,6 +225,8 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                     let escape = self.options.escape_sequences;
                     let extended_escape = self.options.extended_escape_sequences;
                     let quote_char = if char_may_start_unquoted(bytes[0])
+                        && !v.eq_ignore_ascii_case("true")
+                        && !v.eq_ignore_ascii_case("false")
                         && bytes.iter().skip(1).all(|&c| char_may_be_unquoted(c))
                     {
                         None
