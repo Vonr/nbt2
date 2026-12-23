@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use winnow::{
+    combinator::trace,
     error::{ContextError, StrContext},
     prelude::*,
     token::take,
@@ -34,7 +35,7 @@ pub fn byte_array_parser<'s>(
     options: NbtDecodeOptions,
     len: Option<usize>,
 ) -> impl Parser<&'s [u8], Cow<'s, [i8]>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("byte array", move |input: &mut &'s [u8]| {
         let len = len.map(Ok).unwrap_or_else(|| {
             int_parser(options)
                 .try_map(usize::try_from)
@@ -52,14 +53,14 @@ pub fn byte_array_parser<'s>(
                 false => elems.iter().map(|&n| i8::from_be_bytes([n])).collect(),
             },
         })
-    }
+    })
 }
 
 pub(crate) fn short_array_parser<'s>(
     options: NbtDecodeOptions,
     len: usize,
 ) -> impl Parser<&'s [u8], Cow<'s, [i16]>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("short array", move |input: &mut &'s [u8]| {
         let elems = take(len * std::mem::size_of::<i16>()).parse_next(input)?;
 
         Ok(cfg_select! {
@@ -72,7 +73,7 @@ pub(crate) fn short_array_parser<'s>(
                 false => elems.as_chunks().0.iter().map(|&a| i16::from_be_bytes(a)).collect(),
             },
         })
-    }
+    })
 }
 
 /// Parses an NBT int array.
@@ -99,7 +100,7 @@ pub fn int_array_parser<'s>(
     options: NbtDecodeOptions,
     len: Option<usize>,
 ) -> impl Parser<&'s [u8], Cow<'s, [i32]>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("int array", move |input: &mut &'s [u8]| {
         if len.is_none() && !options.int_arrays {
             let mut e = ContextError::from_input(input);
             e.push(StrContext::Label(
@@ -125,7 +126,7 @@ pub fn int_array_parser<'s>(
                 false => elems.as_chunks().0.iter().map(|&a| i32::from_be_bytes(a)).collect(),
             },
         })
-    }
+    })
 }
 
 /// Parses an NBT long array.
@@ -152,7 +153,7 @@ pub fn long_array_parser<'s>(
     options: NbtDecodeOptions,
     len: Option<usize>,
 ) -> impl Parser<&'s [u8], Cow<'s, [i64]>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("long array", move |input: &mut &'s [u8]| {
         if len.is_none() && !options.long_arrays {
             let mut e = ContextError::from_input(input);
             e.push(StrContext::Label(
@@ -178,14 +179,14 @@ pub fn long_array_parser<'s>(
                 false => elems.as_chunks().0.iter().map(|&a| i64::from_be_bytes(a)).collect(),
             },
         })
-    }
+    })
 }
 
 pub(crate) fn float_array_parser<'s>(
     options: NbtDecodeOptions,
     len: usize,
 ) -> impl Parser<&'s [u8], Cow<'s, [f32]>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("float array", move |input: &mut &'s [u8]| {
         let elems = take(len * std::mem::size_of::<f32>()).parse_next(input)?;
 
         Ok(cfg_select! {
@@ -198,14 +199,14 @@ pub(crate) fn float_array_parser<'s>(
                 false => elems.as_chunks().0.iter().map(|&a| f32::from_be_bytes(a)).collect(),
             },
         })
-    }
+    })
 }
 
 pub(crate) fn double_array_parser<'s>(
     options: NbtDecodeOptions,
     len: usize,
 ) -> impl Parser<&'s [u8], Cow<'s, [f64]>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("double array", move |input: &mut &'s [u8]| {
         let elems = take(len * std::mem::size_of::<f64>()).parse_next(input)?;
 
         Ok(cfg_select! {
@@ -218,7 +219,7 @@ pub(crate) fn double_array_parser<'s>(
                 false => elems.as_chunks().0.iter().map(|&a| f64::from_be_bytes(a)).collect(),
             },
         })
-    }
+    })
 }
 
 #[cfg(test)]

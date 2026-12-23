@@ -1,11 +1,12 @@
 //! Parsers for NBT numbers.
 
+use winnow::combinator::trace;
 use winnow::error::ContextError;
 use winnow::prelude::*;
 use winnow::token::*;
 
 use crate::nbt::NbtDecodeOptions;
-use crate::nbt::parsers::bytes;
+use crate::nbt::parsers::take_array;
 
 /// Parses an NBT byte.
 ///
@@ -22,7 +23,9 @@ use crate::nbt::parsers::bytes;
 /// ```
 #[allow(unused_variables)]
 pub fn byte_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i8, ContextError> {
-    move |input: &mut &'s [u8]| any.map(u8::cast_signed).parse_next(input)
+    trace("byte", move |input: &mut &'s [u8]| {
+        any.map(u8::cast_signed).parse_next(input)
+    })
 }
 
 /// Parses an NBT short.
@@ -39,14 +42,14 @@ pub fn byte_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i8, C
 /// }
 /// ```
 pub fn short_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i16, ContextError> {
-    move |input: &mut &'s [u8]| {
-        bytes::<{ std::mem::size_of::<i16>() }>
+    trace("byte", move |input: &mut &'s [u8]| {
+        take_array::<{ std::mem::size_of::<i16>() }>
             .map(|n| match options.little_endian {
                 true => i16::from_le_bytes(n),
                 false => i16::from_be_bytes(n),
             })
             .parse_next(input)
-    }
+    })
 }
 
 /// Parses an NBT int.
@@ -63,14 +66,14 @@ pub fn short_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i16,
 /// }
 /// ```
 pub fn int_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i32, ContextError> {
-    move |input: &mut &'s [u8]| {
-        bytes::<{ std::mem::size_of::<i32>() }>
+    trace("int", move |input: &mut &'s [u8]| {
+        take_array::<{ std::mem::size_of::<i32>() }>
             .map(|n| match options.little_endian {
                 true => i32::from_le_bytes(n),
                 false => i32::from_be_bytes(n),
             })
             .parse_next(input)
-    }
+    })
 }
 
 /// Parses an NBT long.
@@ -87,14 +90,14 @@ pub fn int_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i32, C
 /// }
 /// ```
 pub fn long_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i64, ContextError> {
-    move |input: &mut &'s [u8]| {
-        bytes::<{ std::mem::size_of::<i64>() }>
+    trace("long", move |input: &mut &'s [u8]| {
+        take_array::<{ std::mem::size_of::<i64>() }>
             .map(|n| match options.little_endian {
                 true => i64::from_le_bytes(n),
                 false => i64::from_be_bytes(n),
             })
             .parse_next(input)
-    }
+    })
 }
 
 /// Parses an NBT float.
@@ -115,14 +118,14 @@ pub fn long_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i64, 
 /// }
 /// ```
 pub fn float_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f32, ContextError> {
-    move |input: &mut &'s [u8]| {
-        bytes::<{ std::mem::size_of::<f32>() }>
+    trace("float", move |input: &mut &'s [u8]| {
+        take_array::<{ std::mem::size_of::<f32>() }>
             .map(|n| match options.little_endian {
                 true => f32::from_le_bytes(n),
                 false => f32::from_be_bytes(n),
             })
             .parse_next(input)
-    }
+    })
 }
 
 /// Parses an NBT double.
@@ -143,12 +146,12 @@ pub fn float_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f32,
 /// }
 /// ```
 pub fn double_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f64, ContextError> {
-    move |input: &mut &'s [u8]| {
-        bytes::<{ std::mem::size_of::<f64>() }>
+    trace("double", move |input: &mut &'s [u8]| {
+        take_array::<{ std::mem::size_of::<f64>() }>
             .map(|n| match options.little_endian {
                 true => f64::from_le_bytes(n),
                 false => f64::from_be_bytes(n),
             })
             .parse_next(input)
-    }
+    })
 }

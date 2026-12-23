@@ -2,7 +2,12 @@
 
 use std::borrow::Cow;
 
-use winnow::{combinator::fail, error::ContextError, prelude::*, token::any};
+use winnow::{
+    combinator::{fail, trace},
+    error::ContextError,
+    prelude::*,
+    token::any,
+};
 
 use crate::{
     OwnedTag, TagType,
@@ -65,7 +70,7 @@ use crate::{
 pub fn compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("compound", move |input: &mut &'s [u8]| {
         let mut contents = Vec::new();
 
         loop {
@@ -147,7 +152,7 @@ pub fn compound_parser<'s>(
         }
 
         Ok(contents)
-    }
+    })
 }
 
 /// Parses a root NBT compound.
@@ -203,13 +208,13 @@ pub fn compound_parser<'s>(
 pub fn root_compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], (Cow<'s, str>, Vec<(Cow<'s, str>, CowTag<'s>)>), ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("root compound", move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         let key = string_parser(options).parse_next(input)?;
         let values = compound_parser(options).parse_next(input)?;
 
         Ok((key, values))
-    }
+    })
 }
 
 /// Parses an unnamed NBT compound such as those encoded for Java's networking.
@@ -261,8 +266,8 @@ pub fn root_compound_parser<'s>(
 pub fn unnamed_compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("unnamed compound", move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         compound_parser(options).parse_next(input)
-    }
+    })
 }

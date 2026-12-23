@@ -3,6 +3,7 @@
 use std::borrow::Cow;
 
 use winnow::{
+    combinator::trace,
     error::{ContextError, FromExternalError},
     prelude::*,
     token::take,
@@ -31,7 +32,7 @@ use crate::nbt::{NbtDecodeOptions, parsers::numeric::short_parser};
 pub fn string_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Cow<'s, str>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("string", move |input: &mut &'s [u8]| {
         let len = short_parser(options)
             .try_map(usize::try_from)
             .parse_next(input)?;
@@ -39,5 +40,5 @@ pub fn string_parser<'s>(
 
         simd_cesu8::mutf8::decode_strict(elems)
             .map_err(|e| ContextError::from_external_error(input, e))
-    }
+    })
 }

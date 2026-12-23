@@ -1,6 +1,11 @@
 //! Parsers for NBT lists.
 
-use winnow::{combinator::fail, error::ContextError, prelude::*, token::any};
+use winnow::{
+    combinator::{fail, trace},
+    error::ContextError,
+    prelude::*,
+    token::any,
+};
 
 use crate::{
     TagType,
@@ -49,7 +54,7 @@ use crate::{
 pub fn list_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], CowList<'s>, ContextError> {
-    move |input: &mut &'s [u8]| {
+    trace("list", move |input: &mut &'s [u8]| {
         let tag = any.try_map(TagType::try_from).parse_next(input)?;
         let len = int_parser(options).parse_next(input)?;
 
@@ -166,5 +171,5 @@ pub fn list_parser<'s>(
                 Ok(CowList::LongArray(vec.into()))
             }
         }
-    }
+    })
 }
