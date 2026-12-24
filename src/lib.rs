@@ -2,7 +2,10 @@
 #![allow(clippy::type_complexity)]
 #![warn(clippy::pedantic)]
 #![allow(clippy::match_bool)]
+#![allow(clippy::single_match)]
+#![allow(clippy::single_match_else)]
 #![allow(clippy::too_many_lines)]
+#![allow(clippy::items_after_statements)]
 
 //! # nbt2
 //!

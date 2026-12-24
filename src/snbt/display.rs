@@ -22,6 +22,7 @@ use crate::{
 ///
 /// Does not deduplicate compounds with duplicate keys, handle it before displaying if needed.
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[derive(Clone)]
 pub struct SnbtDisplayer<T> {
     pub data: T,
     pub options: SnbtEncodeOptions,
@@ -136,18 +137,6 @@ impl WriteExt for &mut Formatter<'_> {
                 self.write_char('}')
             }
             None => self.write_str("{}"),
-        }
-    }
-}
-
-impl<T> Clone for SnbtDisplayer<T>
-where
-    T: Clone,
-{
-    fn clone(&self) -> Self {
-        Self {
-            data: self.data.clone(),
-            options: self.options,
         }
     }
 }
@@ -443,7 +432,7 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
 
                             Ok(())
                         }
-                    }?
+                    }?;
                 }
 
                 f.write_char(']')

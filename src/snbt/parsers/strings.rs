@@ -4,14 +4,14 @@ use std::borrow::Cow;
 
 use winnow::{
     LocatingSlice, Result,
-    combinator::*,
+    combinator::{delimited, dispatch, fail, peek, repeat, trace},
     error::{
         ContextError, ParserError,
         StrContext::{self},
         StrContextValue,
     },
     prelude::*,
-    token::*,
+    token::{any, one_of, take_while},
 };
 
 use crate::snbt::SnbtDecodeOptions;
@@ -33,6 +33,7 @@ use crate::snbt::SnbtDecodeOptions;
 /// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
 /// assert!(parser.parse(&mut "-invalid").is_err());
 /// ```
+#[must_use]
 pub fn string_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
@@ -65,6 +66,7 @@ pub fn string_parser<'s>(
 /// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
 /// assert!(parser.parse(&mut "unquoted").is_err());
 /// ```
+#[must_use]
 pub fn quoted_string_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
@@ -120,6 +122,7 @@ pub fn quoted_string_parser<'s>(
 ///
 /// assert!(parser.parse(&mut "-invalid").is_err());
 /// ```
+#[must_use]
 pub fn unquoted_string_parser<'s>(
     _options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {

@@ -7,6 +7,7 @@ pub mod parsers;
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[allow(clippy::struct_excessive_bools)]
 pub struct SnbtDecodeOptions {
     /// Allows basic escape sequences in strings (`\'`, `\"`, and `\\`).
     ///
@@ -132,6 +133,7 @@ impl SnbtDecodeOptions {
     };
 
     /// Set [`Self::deduplicate_compounds`] to the given value.
+    #[must_use]
     pub fn with_deduplicate_compounds(self, deduplicate_compounds: bool) -> Self {
         Self {
             deduplicate_compounds,
@@ -144,6 +146,7 @@ impl SnbtDecodeOptions {
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[allow(clippy::struct_excessive_bools)]
 pub struct SnbtEncodeOptions {
     /// Escapes basic sequences in strings (`\'`, `\"`, and `\\`).
     ///

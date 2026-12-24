@@ -2,10 +2,10 @@
 
 use winnow::{
     ascii::{Caseless, hex_digit1},
-    combinator::*,
+    combinator::{alt, fail, trace},
     error::{ContextError, FromExternalError, StrContext},
     prelude::*,
-    token::*,
+    token::one_of,
 };
 
 use crate::snbt::{
@@ -38,6 +38,7 @@ use crate::snbt::{
 /// assert_eq!(parser.parse(r#"bool(6d)"#), Ok(true));
 ///
 /// ```
+#[must_use]
 pub fn bool_operator_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, bool, ContextError> {
@@ -85,6 +86,7 @@ pub fn bool_operator_parser<'s>(
 /// let decoded = parser.parse(r#"uuid("7-c3be0c5-6abd4fa5b3f10634-daa981d-f")"#).unwrap();
 /// assert_eq!(decoded, [7, -523958732, -1742929920, 15]);
 /// ```
+#[must_use]
 pub fn uuid_operator_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, [i32; 4], ContextError> {

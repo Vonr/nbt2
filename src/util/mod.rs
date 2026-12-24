@@ -8,12 +8,13 @@ pub mod compound;
 
 #[inline]
 #[allow(unused_variables)]
-pub(crate) fn reinterpet_bytes<'a, const N: usize, T: AnyBitPattern>(
-    elems: &'a [u8],
+#[allow(clippy::similar_names)]
+pub(crate) fn reinterpet_bytes<const N: usize, T: AnyBitPattern>(
+    elems: &[u8],
     from_le_bytes: fn([u8; N]) -> T,
     from_be_bytes: fn([u8; N]) -> T,
     little_endian: bool,
-) -> Cow<'a, [T]> {
+) -> Cow<'_, [T]> {
     cfg_select! {
         target_endian = "big" => match little_endian {
             true => elems.as_chunks().0.iter().map(|&a| from_le(a)).collect(),
@@ -28,6 +29,7 @@ pub(crate) fn reinterpet_bytes<'a, const N: usize, T: AnyBitPattern>(
 
 #[inline]
 #[allow(unused_variables)]
+#[allow(clippy::similar_names)]
 pub(crate) fn write_slice_endianed<const N: usize, T: NoUninit>(
     w: &mut impl std::io::Write,
     elems: &[T],
