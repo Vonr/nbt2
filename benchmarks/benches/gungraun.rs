@@ -72,8 +72,17 @@ fn snbt_write_alt(value: OwnedTag) -> String {
 
 #[library_benchmark]
 #[bench::complex(args = ("../tests/data/complex.dat"), setup = read_bytes)]
-fn nbt_read(value: Vec<u8>) {
+fn nbt_read_untrusted(value: Vec<u8>) {
     let _ = black_box(root_compound_parser(NbtDecodeOptions::JAVA_1_21_5).parse(black_box(&value)));
+}
+
+#[library_benchmark]
+#[bench::complex(args = ("../tests/data/complex.dat"), setup = read_bytes)]
+fn nbt_read_trusted(value: Vec<u8>) {
+    let _ = black_box(
+        root_compound_parser(NbtDecodeOptions::JAVA_1_21_5.with_preallocation_max(usize::MAX))
+            .parse(black_box(&value)),
+    );
 }
 
 #[library_benchmark]
@@ -90,7 +99,10 @@ library_benchmark_group!(
     benchmarks = [snbt_write, snbt_write_alt]
 );
 
-library_benchmark_group!(name = nbt_read_group, benchmarks = nbt_read);
+library_benchmark_group!(
+    name = nbt_read_group,
+    benchmarks = [nbt_read_untrusted, nbt_read_trusted]
+);
 library_benchmark_group!(name = nbt_write_group, benchmarks = nbt_write);
 
 main!(
