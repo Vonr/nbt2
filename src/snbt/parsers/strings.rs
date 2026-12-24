@@ -73,31 +73,34 @@ pub fn quoted_string_parser<'s>(
             .context(StrContext::Expected(StrContextValue::Description(
                 "quote character",
             )))
-            .parse_next(input)?;
+            .parse_next(input)? as u8;
 
         let initial = *input;
         let mut s = String::new();
         loop {
-            match any.parse_next(input)? {
-                '\\' => {
-                    if s.is_empty() {
-                        s.push_str(&initial[..initial.len() - input.len() - 1]);
-                    }
-                    let escaped = escape_sequence_parser(options).parse_next(input)?;
-                    s.push(escaped);
-                }
-                c => {
-                    if c == quote {
-                        return Ok(match s.is_empty() {
-                            true => Cow::Borrowed(&initial[..initial.len() - input.len() - 1]),
-                            false => s.into(),
-                        });
-                    }
+            let Some(end) = memchr::memchr2(b'\\', quote, input.as_bytes()) else {
+                return fail.parse_next(input);
+            };
 
-                    if !s.is_empty() {
-                        s.push(c);
-                    }
+            let found = input.as_bytes()[end];
+            let sub = &input[..end];
+            *input = &input[end + 1..];
+
+            if found == b'\\' {
+                let prev = &initial[..initial.len() - input.len() - 1];
+                let escaped = escape_sequence_parser(options).parse_next(input)?;
+
+                if s.is_empty() {
+                    s.push_str(prev);
                 }
+
+                s.push_str(sub);
+                s.push(escaped);
+            } else if found == quote {
+                return Ok(match s.is_empty() {
+                    true => Cow::Borrowed(&initial[..initial.len() - input.len() - 1]),
+                    false => s.into(),
+                });
             }
         }
     })

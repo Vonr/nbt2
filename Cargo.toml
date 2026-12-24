@@ -13,6 +13,7 @@ arbitrary = { version = "1", features = ["derive"], optional = true }
 bytemuck = "1"
 compact_str = "0.10"
 fast-float2 = "0.2"
+memchr = "2.8.4"
 ruff_unicode_names2 = "0.0.24"
 simd_cesu8 = "1"
 winnow = "1"

@@ -199,6 +199,7 @@ dependencies = [
  "bytemuck",
  "compact_str",
  "fast-float2",
+ "memchr",
  "ruff_unicode_names2",
  "simd_cesu8",
  "winnow",
