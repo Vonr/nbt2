@@ -103,14 +103,14 @@ pub fn list_parser<'s>(
 
             ws.parse_next(input)?;
 
-            if opt(',').parse_next(input)?.is_none() {
+            if let Err(()) = ','.parse_next(input) {
                 break;
             }
         }
 
         if options.trailing_commas && !elements.is_empty() {
             ws.parse_next(input)?;
-            opt(',').parse_next(input)?;
+            let (Ok(_) | Err(())) = ','.parse_next(input);
         }
 
         ws.parse_next(input)?;

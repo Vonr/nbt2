@@ -39,16 +39,28 @@ pub fn byte_array_parser<'s>(
         ';'.parse_next(input)?;
         ws.parse_next(input)?;
 
-        let numbers: Vec<i8> = separated(
-            ..,
-            seq!(_: ws, byte_parser(options, true), _: ws).map(|(v,)| v),
-            ',',
-        )
-        .parse_next(input)?;
+        let mut numbers = Vec::new();
+        loop {
+            let num = opt(trace(
+                "element",
+                delimited(ws, byte_parser(options, true), ws),
+            ))
+            .parse_next(input)?;
+
+            if let Some(num) = num {
+                numbers.push(num);
+            } else {
+                break;
+            }
+
+            if let Err(()) = ','.parse_next(input) {
+                break;
+            }
+        }
 
         if options.trailing_commas && !numbers.is_empty() {
             ws.parse_next(input)?;
-            opt(',').parse_next(input)?;
+            let (Ok(_) | Err(())) = ','.parse_next(input);
         }
 
         ws.parse_next(input)?;
@@ -90,16 +102,28 @@ pub fn int_array_parser<'s>(
         ';'.parse_next(input)?;
         ws.parse_next(input)?;
 
-        let numbers: Vec<i32> = separated(
-            ..,
-            seq!(_: ws, int_parser(options, true), _: ws).map(|(v,)| v),
-            ',',
-        )
-        .parse_next(input)?;
+        let mut numbers = Vec::new();
+        loop {
+            let num = opt(trace(
+                "element",
+                delimited(ws, int_parser(options, true), ws),
+            ))
+            .parse_next(input)?;
+
+            if let Some(num) = num {
+                numbers.push(num);
+            } else {
+                break;
+            }
+
+            if let Err(()) = ','.parse_next(input) {
+                break;
+            }
+        }
 
         if options.trailing_commas && !numbers.is_empty() {
             ws.parse_next(input)?;
-            opt(',').parse_next(input)?;
+            let (Ok(_) | Err(())) = ','.parse_next(input);
         }
 
         ws.parse_next(input)?;
@@ -141,16 +165,28 @@ pub fn long_array_parser<'s>(
         ';'.parse_next(input)?;
         ws.parse_next(input)?;
 
-        let numbers: Vec<i64> = separated(
-            ..,
-            seq!(_: ws, long_parser(options, true), _: ws).map(|(v,)| v),
-            ',',
-        )
-        .parse_next(input)?;
+        let mut numbers = Vec::new();
+        loop {
+            let num = opt(trace(
+                "element",
+                delimited(ws, long_parser(options, true), ws),
+            ))
+            .parse_next(input)?;
+
+            if let Some(num) = num {
+                numbers.push(num);
+            } else {
+                break;
+            }
+
+            if let Err(()) = ','.parse_next(input) {
+                break;
+            }
+        }
 
         if options.trailing_commas && !numbers.is_empty() {
             ws.parse_next(input)?;
-            opt(',').parse_next(input)?;
+            let (Ok(_) | Err(())) = ','.parse_next(input);
         }
 
         ws.parse_next(input)?;

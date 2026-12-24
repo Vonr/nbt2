@@ -41,26 +41,42 @@ pub fn compound_parser<'s>(
     trace("compound", move |input: &mut &'s str| {
         '{'.parse_next(input)?;
 
-        let mut key_parser = string_parser(options).verify(|s: &Cow<'_, str>| !s.is_empty());
+        let mut contents = Vec::new();
 
-        let mut contents: Vec<_> = separated(
-            ..,
-            seq!(
-                _: ws,
-                key_parser,
-                _: ws,
-                _: ':',
-                _: ws,
-                snbt_parser(options),
-                _: ws,
-            ),
-            ',',
-        )
-        .parse_next(input)?;
+        loop {
+            let entry = opt(trace("entry", |input: &mut &'s str| {
+                ws.parse_next(input)?;
+
+                let key = string_parser(options)
+                    .verify(|s: &Cow<'_, str>| !s.is_empty())
+                    .parse_next(input)?;
+
+                ws.parse_next(input)?;
+                ':'.parse_next(input)?;
+                ws.parse_next(input)?;
+
+                let value = snbt_parser(options).parse_next(input)?;
+
+                ws.parse_next(input)?;
+
+                Ok((key, value))
+            }))
+            .parse_next(input)?;
+
+            if let Some(entry) = entry {
+                contents.push(entry);
+            } else {
+                break;
+            }
+
+            if let Err(()) = ','.parse_next(input) {
+                break;
+            }
+        }
 
         if options.trailing_commas && !contents.is_empty() {
             ws.parse_next(input)?;
-            opt(',').parse_next(input)?;
+            let (Ok(_) | Err(())) = ','.parse_next(input);
         }
         ws.parse_next(input)?;
         '}'.parse_next(input)?;

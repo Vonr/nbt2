@@ -50,11 +50,13 @@ pub fn byte_parser<'s>(
     in_array: bool,
 ) -> impl Parser<&'s str, i8, ContextError> {
     trace("byte", move |input: &mut &'s str| {
-        if opt(Caseless("true")).parse_next(input)?.is_some() {
-            return Ok(1);
-        } else if opt(Caseless("false")).parse_next(input)?.is_some() {
-            return Ok(0);
-        }
+        if let Some(b) = opt(dispatch! { peek(any);
+            't' | 'T' => terminated(Caseless("true"), alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void()))).value(1),
+            'f' | 'F' => terminated(Caseless("false"), alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void()))).value(0),
+            _ => fail
+        }).parse_next(input)? {
+            return Ok(b)
+        };
 
         let ParsedInnerInteger {
             digits,
@@ -423,7 +425,7 @@ pub(crate) fn integer_inner<'s>(
     type_suffix_parser: Requirement<impl ContainsToken<char> + Copy>,
 ) -> impl Parser<&'s str, ParsedInnerInteger<'s>, ContextError> {
     trace("integer_inner", move |input: &mut &'s str| {
-        let sign = opt(one_of(('-', '+'))).parse_next(input)?;
+        let sign = one_of::<_, _, ()>(('-', '+')).parse_next(input).ok();
 
         let radix = match options.integral_radixes && input.len() > 2 {
             true => opt(alt((
@@ -464,7 +466,9 @@ pub(crate) fn integer_inner<'s>(
         };
 
         let signedness_suffix = match options.signed_integrals {
-            true => opt(one_of(('u', 'U', 's', 'S'))).parse_next(input)?,
+            true => one_of::<_, _, ()>(('u', 'U', 's', 'S'))
+                .parse_next(input)
+                .ok(),
             false => None,
         };
 
@@ -713,7 +717,7 @@ pub fn floating_parser<'s>(
         let digit0 = || trace("digit0", digitn::<0>(options));
         let digit1 = || trace("digit1", digitn::<1>(options));
 
-        opt(one_of(('-', '+'))).parse_next(input)?;
+        let (Ok(_) | Err(())) = one_of(('-', '+')).parse_next(input);
 
         if options.freeform_numerals {
             let before = trace("digit0", digit0()).parse_next(input)?;
