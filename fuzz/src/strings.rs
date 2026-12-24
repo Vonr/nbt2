@@ -20,18 +20,24 @@ fn main() {
             s.insert(0, '"');
             s.push('"');
 
-            let snbt = BorrowedTag::String(&s)
-                .display(SnbtEncodeOptions::JAVA_1_21_5)
-                .to_string();
+            let tag = BorrowedTag::String(&s);
+            let snbt = tag.display(SnbtEncodeOptions::JAVA_1_21_5).to_string();
 
-            let Ok(parsed) =
+            if let Ok(parsed) =
                 nbt2::snbt::parsers::strings::quoted_string_parser(SnbtDecodeOptions::JAVA_1_21_5)
                     .parse(&snbt)
-            else {
-                return;
-            };
+            {
+                assert_eq!(s, parsed);
+            }
 
-            assert_eq!(s, parsed)
+            let mut nbt = Vec::new();
+            tag.write_untagged(&mut nbt, NbtEncodeOptions::JAVA_1_21_5)
+                .unwrap();
+
+            let parsed = nbt2::nbt::parsers::string_parser(NbtDecodeOptions::JAVA_1_21_5)
+                .parse(&nbt)
+                .unwrap();
+            assert_eq!(s, parsed);
         });
     }
 }
