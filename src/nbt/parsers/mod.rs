@@ -3,10 +3,10 @@
 use std::borrow::Cow;
 
 use winnow::{
-    combinator::*,
+    combinator::{dispatch, fail, trace},
     error::{ContextError, StrContext},
     prelude::*,
-    token::*,
+    token::{any, take},
 };
 
 use crate::{OwnedTag, TagType, nbt::NbtDecodeOptions, tag::CowTag};
@@ -146,6 +146,7 @@ pub use string::string_parser;
 /// );
 ///
 /// ```
+#[must_use]
 pub fn nbt_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], CowTag<'s>, ContextError> {

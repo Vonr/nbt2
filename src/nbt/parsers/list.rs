@@ -53,6 +53,7 @@ use crate::{
 /// assert_eq!(iter.next(), Some(20));
 /// assert_eq!(iter.next(), Some(30));
 /// assert_eq!(iter.next(), None);
+#[must_use]
 pub fn list_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], CowList<'s>, ContextError> {
@@ -78,6 +79,7 @@ pub fn list_parser<'s>(
             });
         }
 
+        #[allow(clippy::cast_sign_loss)]
         let len = len as usize;
 
         match tag {

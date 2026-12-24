@@ -34,16 +34,20 @@ use crate::{
 ///     Ok((&[10, 20, 30]).into())
 /// );
 /// ```
+#[must_use]
 pub fn byte_array_parser<'s>(
     options: NbtDecodeOptions,
     len: Option<usize>,
 ) -> impl Parser<&'s [u8], Cow<'s, [i8]>, ContextError> {
     trace("byte array", move |input: &mut &'s [u8]| {
-        let len = len.map(Ok).unwrap_or_else(|| {
-            int_parser(options)
-                .try_map(usize::try_from)
-                .parse_next(input)
-        })?;
+        let len = len.map_or_else(
+            || {
+                int_parser(options)
+                    .try_map(usize::try_from)
+                    .parse_next(input)
+            },
+            Ok,
+        )?;
         let elems = take(len).parse_next(input)?;
 
         Ok(Cow::Borrowed(bytemuck::cast_slice(elems)))
@@ -86,6 +90,7 @@ pub(crate) fn short_array_parser<'s>(
 ///     Ok((&[10, 20, 30]).into())
 /// );
 /// ```
+#[must_use]
 pub fn int_array_parser<'s>(
     options: NbtDecodeOptions,
     len: Option<usize>,
@@ -99,11 +104,14 @@ pub fn int_array_parser<'s>(
             return Err(e);
         }
 
-        let len = len.map(Ok).unwrap_or_else(|| {
-            int_parser(options)
-                .try_map(usize::try_from)
-                .parse_next(input)
-        })?;
+        let len = len.map_or_else(
+            || {
+                int_parser(options)
+                    .try_map(usize::try_from)
+                    .parse_next(input)
+            },
+            Ok,
+        )?;
         let elems = take(len * std::mem::size_of::<i32>()).parse_next(input)?;
 
         Ok(cfg_select! {
@@ -139,6 +147,7 @@ pub fn int_array_parser<'s>(
 ///     Ok((&[10, 20, 30]).into())
 /// );
 /// ```
+#[must_use]
 pub fn long_array_parser<'s>(
     options: NbtDecodeOptions,
     len: Option<usize>,
@@ -152,11 +161,14 @@ pub fn long_array_parser<'s>(
             return Err(e);
         }
 
-        let len = len.map(Ok).unwrap_or_else(|| {
-            int_parser(options)
-                .try_map(usize::try_from)
-                .parse_next(input)
-        })?;
+        let len = len.map_or_else(
+            || {
+                int_parser(options)
+                    .try_map(usize::try_from)
+                    .parse_next(input)
+            },
+            Ok,
+        )?;
         let elems = take(len * std::mem::size_of::<i64>()).parse_next(input)?;
 
         Ok(reinterpet_bytes(

@@ -3,7 +3,7 @@
 use winnow::combinator::trace;
 use winnow::error::ContextError;
 use winnow::prelude::*;
-use winnow::token::*;
+use winnow::token::any;
 
 use crate::nbt::NbtDecodeOptions;
 use crate::nbt::parsers::take_array;
@@ -22,6 +22,7 @@ use crate::nbt::parsers::take_array;
 /// }
 /// ```
 #[allow(unused_variables)]
+#[must_use]
 pub fn byte_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i8, ContextError> {
     trace("byte", move |input: &mut &'s [u8]| {
         any.map(u8::cast_signed).parse_next(input)
@@ -41,6 +42,7 @@ pub fn byte_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i8, C
 ///     assert_eq!(short_parser(NbtDecodeOptions::JAVA_1_21_5).parse(&bytes), Ok(n));
 /// }
 /// ```
+#[must_use]
 pub fn short_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i16, ContextError> {
     trace("byte", move |input: &mut &'s [u8]| {
         take_array::<{ std::mem::size_of::<i16>() }>
@@ -65,6 +67,7 @@ pub fn short_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i16,
 ///     assert_eq!(int_parser(NbtDecodeOptions::JAVA_1_21_5).parse(&bytes), Ok(n));
 /// }
 /// ```
+#[must_use]
 pub fn int_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i32, ContextError> {
     trace("int", move |input: &mut &'s [u8]| {
         take_array::<{ std::mem::size_of::<i32>() }>
@@ -89,6 +92,7 @@ pub fn int_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i32, C
 ///     assert_eq!(long_parser(NbtDecodeOptions::JAVA_1_21_5).parse(&bytes), Ok(n));
 /// }
 /// ```
+#[must_use]
 pub fn long_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i64, ContextError> {
     trace("long", move |input: &mut &'s [u8]| {
         take_array::<{ std::mem::size_of::<i64>() }>
@@ -117,6 +121,7 @@ pub fn long_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], i64, 
 ///     assert_eq!(float_parser(NbtDecodeOptions::JAVA_1_21_5).parse(&bytes), Ok(expected));
 /// }
 /// ```
+#[must_use]
 pub fn float_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f32, ContextError> {
     trace("float", move |input: &mut &'s [u8]| {
         take_array::<{ std::mem::size_of::<f32>() }>
@@ -145,6 +150,7 @@ pub fn float_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f32,
 ///     assert_eq!(double_parser(NbtDecodeOptions::JAVA_1_21_5).parse(&bytes), Ok(expected));
 /// }
 /// ```
+#[must_use]
 pub fn double_parser<'s>(options: NbtDecodeOptions) -> impl Parser<&'s [u8], f64, ContextError> {
     trace("double", move |input: &mut &'s [u8]| {
         take_array::<{ std::mem::size_of::<f64>() }>

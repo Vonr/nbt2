@@ -54,6 +54,11 @@ impl TagType {
     ///     Err(InvalidTagError(TagType::IntArray as u8))
     /// );
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidTagError`] if the value is not a valid NBT tag type or the corresponding
+    /// NBT tag type is not enabled in `options`.
     pub fn try_from_options(value: u8, options: NbtDecodeOptions) -> Result<Self, InvalidTagError> {
         let tag = Self::try_from(value)?;
 
@@ -143,6 +148,7 @@ impl OwnedTag {
     /// assert_eq!(OwnedTag::Short(20).tag(), TagType::Short);
     /// assert_eq!(OwnedTag::Int(30).tag(), TagType::Int);
     /// ```
+    #[must_use]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End => TagType::End,
@@ -161,6 +167,7 @@ impl OwnedTag {
         }
     }
 
+    #[must_use]
     pub fn wrap(self) -> Vec<(CompactString, OwnedTag)> {
         match self {
             Self::Compound(compound) => compound,
@@ -193,6 +200,11 @@ impl OwnedTag {
     /// ]);
     /// assert_eq!(vec.len() as u64, serialized_size);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -225,6 +237,11 @@ impl OwnedTag {
     /// ]);
     /// assert_eq!(vec.len() as u64, serialized_size);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write_untagged(
         &self,
         w: &mut impl std::io::Write,
@@ -269,7 +286,7 @@ impl OwnedTag {
             Self::String(v) => write_mutf8(w, options, v),
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
-                for (k, v) in v.iter() {
+                for (k, v) in v {
                     w.write_all(&[v.tag() as u8])?;
                     write_mutf8(w, options, k)?;
                     v.write_untagged(w, options)?;
@@ -339,6 +356,7 @@ impl OwnedTag {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size(&self) -> u64 {
         core::mem::size_of::<TagType>() as u64 + self.serialized_size_untagged()
     }
@@ -360,6 +378,7 @@ impl OwnedTag {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size_untagged(&self) -> u64 {
         fn size_of<T>() -> u64 {
             core::mem::size_of::<T>() as u64
@@ -407,7 +426,7 @@ pub enum BorrowedTag<'a> {
     LongArray(&'a [i64]),
 }
 
-impl<'a> BorrowedTag<'a> {
+impl BorrowedTag<'_> {
     /// Returns the tag type of the tag.
     ///
     /// # Examples
@@ -419,6 +438,7 @@ impl<'a> BorrowedTag<'a> {
     /// assert_eq!(BorrowedTag::Short(20).tag(), TagType::Short);
     /// assert_eq!(BorrowedTag::Int(30).tag(), TagType::Int);
     /// ```
+    #[must_use]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End => TagType::End,
@@ -449,6 +469,7 @@ impl<'a> BorrowedTag<'a> {
     ///     OwnedTag::ByteArray(vec![1, 2, 3]),
     /// );
     /// ```
+    #[must_use]
     pub fn into_owned(&self) -> OwnedTag {
         match self {
             Self::End => OwnedTag::End,
@@ -493,6 +514,11 @@ impl<'a> BorrowedTag<'a> {
     ///     3, 4, 5, 6, // element 3
     /// ]);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -524,6 +550,11 @@ impl<'a> BorrowedTag<'a> {
     ///     3, 4, 5, 6, // element 3
     /// ]);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write_untagged(
         &self,
         w: &mut impl std::io::Write,
@@ -568,7 +599,7 @@ impl<'a> BorrowedTag<'a> {
             Self::String(v) => write_mutf8(w, options, v),
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
-                for (k, v) in v.iter() {
+                for (k, v) in *v {
                     w.write_all(&[v.tag() as u8])?;
                     write_mutf8(w, options, k)?;
                     v.write_untagged(w, options)?;
@@ -638,6 +669,7 @@ impl<'a> BorrowedTag<'a> {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size(&self) -> u64 {
         core::mem::size_of::<TagType>() as u64 + self.serialized_size_untagged()
     }
@@ -659,6 +691,7 @@ impl<'a> BorrowedTag<'a> {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size_untagged(&self) -> u64 {
         fn size_of<T>() -> u64 {
             core::mem::size_of::<T>() as u64
@@ -695,7 +728,7 @@ pub enum CowTag<'a> {
     Borrowed(BorrowedTag<'a>),
 }
 
-impl<'a> CowTag<'a> {
+impl CowTag<'_> {
     /// Extracts the owned data into an [`OwnedTag`].
     ///
     /// Clones the data if it is not already owned.
@@ -710,6 +743,7 @@ impl<'a> CowTag<'a> {
     ///     OwnedTag::ByteArray(vec![1, 2, 3]),
     /// );
     /// ```
+    #[must_use]
     pub fn into_owned(self) -> OwnedTag {
         match self {
             CowTag::Owned(v) => v,
@@ -728,6 +762,7 @@ impl<'a> CowTag<'a> {
     /// assert_eq!(CowTag::from(OwnedTag::Short(20)).tag(), TagType::Short);
     /// assert_eq!(CowTag::from(OwnedTag::Int(30)).tag(), TagType::Int);
     /// ```
+    #[must_use]
     pub fn tag(&self) -> TagType {
         match self {
             CowTag::Owned(v) => v.tag(),
@@ -759,6 +794,11 @@ impl<'a> CowTag<'a> {
     ///     3, 4, 5, 6, // element 3
     /// ]);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -793,6 +833,11 @@ impl<'a> CowTag<'a> {
     ///     3, 4, 5, 6, // element 3
     /// ]);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write_untagged(
         &self,
         w: &mut impl std::io::Write,
@@ -822,6 +867,7 @@ impl<'a> CowTag<'a> {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size(&self) -> u64 {
         match self {
             CowTag::Owned(v) => v.serialized_size(),
@@ -847,6 +893,7 @@ impl<'a> CowTag<'a> {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size_untagged(&self) -> u64 {
         match self {
             CowTag::Owned(v) => v.serialized_size_untagged(),
@@ -932,13 +979,13 @@ impl_borrowed_froms! {
     &'a [i64] => LongArray,
 }
 
-impl<'a> From<()> for BorrowedTag<'a> {
+impl From<()> for BorrowedTag<'_> {
     fn from((): ()) -> Self {
         Self::End
     }
 }
 
-impl<'a> From<()> for CowTag<'a> {
+impl From<()> for CowTag<'_> {
     fn from((): ()) -> Self {
         Self::Owned(OwnedTag::End)
     }
@@ -1072,7 +1119,7 @@ impl PartialOrd for CowTag<'_> {
     }
 }
 
-impl<'a> PartialOrd<OwnedTag> for BorrowedTag<'a> {
+impl PartialOrd<OwnedTag> for BorrowedTag<'_> {
     fn partial_cmp(&self, other: &OwnedTag) -> Option<Ordering> {
         use OwnedTag as Rhs;
 

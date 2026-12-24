@@ -6,6 +6,7 @@ pub mod parsers;
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[allow(clippy::struct_excessive_bools)]
 pub struct NbtDecodeOptions {
     /// Allows preallocation up to this amount of bytes
     pub preallocation_max: usize,
@@ -52,6 +53,7 @@ impl NbtDecodeOptions {
     };
 
     /// Sets [`Self::preallocation_max`] to the given value.
+    #[must_use]
     pub fn with_preallocation_max(self, preallocation_max: usize) -> Self {
         Self {
             preallocation_max,
@@ -60,6 +62,7 @@ impl NbtDecodeOptions {
     }
 
     /// Set [`Self::little_endian`] to `true`.
+    #[must_use]
     pub fn with_le(self) -> Self {
         Self {
             little_endian: true,
@@ -68,6 +71,7 @@ impl NbtDecodeOptions {
     }
 
     /// Set [`Self::little_endian`] to `false`.
+    #[must_use]
     pub fn with_be(self) -> Self {
         Self {
             little_endian: false,
@@ -76,6 +80,7 @@ impl NbtDecodeOptions {
     }
 
     /// Set [`Self::deduplicate_compounds`] to the given value.
+    #[must_use]
     pub fn with_deduplicate_compounds(self, deduplicate_compounds: bool) -> Self {
         Self {
             deduplicate_compounds,
@@ -88,6 +93,7 @@ impl NbtDecodeOptions {
 #[non_exhaustive]
 #[derive(Clone, Copy, Default, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
+#[allow(clippy::struct_excessive_bools)]
 pub struct NbtEncodeOptions {
     /// Uses little endian for numbers, used by Bedrock Edition.
     pub little_endian: bool,
@@ -130,6 +136,7 @@ impl NbtEncodeOptions {
     };
 
     /// Set [`Self::little_endian`] to `true`.
+    #[must_use]
     pub fn with_le(self) -> Self {
         Self {
             little_endian: true,
@@ -138,6 +145,7 @@ impl NbtEncodeOptions {
     }
 
     /// Set [`Self::little_endian`] to `false`.
+    #[must_use]
     pub fn with_be(self) -> Self {
         Self {
             little_endian: false,
@@ -146,6 +154,7 @@ impl NbtEncodeOptions {
     }
 
     /// Set [`Self::deduplicate_compounds`] to the given value.
+    #[must_use]
     pub fn with_deduplicate_compounds(self, deduplicate_compounds: bool) -> Self {
         Self {
             deduplicate_compounds,

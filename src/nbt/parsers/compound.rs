@@ -67,6 +67,7 @@ use crate::{
 /// assert!(k == "bar");
 /// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
 /// ```
+#[must_use]
 pub fn compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
@@ -141,7 +142,7 @@ pub fn compound_parser<'s>(
                         Cow::Borrowed(v) => CowTag::Borrowed(v.into()),
                     })
                     .parse_next(input),
-                _ => fail.parse_next(input),
+                TagType::End => fail.parse_next(input),
             }?;
 
             contents.push((key, value));
@@ -205,6 +206,7 @@ pub fn compound_parser<'s>(
 /// assert!(k == "bar");
 /// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
 /// ```
+#[must_use]
 pub fn root_compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], (Cow<'s, str>, Vec<(Cow<'s, str>, CowTag<'s>)>), ContextError> {
@@ -263,6 +265,7 @@ pub fn root_compound_parser<'s>(
 /// assert!(k == "bar");
 /// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
 /// ```
+#[must_use]
 pub fn unnamed_compound_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {

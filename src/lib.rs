@@ -1,5 +1,8 @@
 #![forbid(unsafe_code)]
 #![allow(clippy::type_complexity)]
+#![warn(clippy::pedantic)]
+#![allow(clippy::match_bool)]
+#![allow(clippy::too_many_lines)]
 
 //! # nbt2
 //!

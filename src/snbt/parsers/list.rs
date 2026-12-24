@@ -1,7 +1,7 @@
 //! Parsers for SNBT lists.
 
 use winnow::{
-    combinator::*,
+    combinator::trace,
     error::{ContextError, StrContext},
     prelude::*,
 };
@@ -32,9 +32,13 @@ use crate::{
 ///     vec![("".into(), OwnedTag::Double(6_f64))],
 /// ])));
 /// ```
+#[must_use]
 pub fn list_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, OwnedList, ContextError> {
+    use OwnedList as L;
+    use OwnedTag as E;
+
     trace("list", move |input: &mut &'s str| {
         '['.parse_next(input)?;
 
@@ -47,9 +51,6 @@ pub fn list_parser<'s>(
             }
 
             let elem = snbt_parser(options).parse_next(input)?;
-
-            use OwnedList as L;
-            use OwnedTag as E;
 
             match (&mut elements, elem) {
                 (L::End(list), E::End) => list.push(()),

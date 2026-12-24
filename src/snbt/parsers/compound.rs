@@ -2,7 +2,11 @@
 
 use std::borrow::Cow;
 
-use winnow::{combinator::*, error::ContextError, prelude::*};
+use winnow::{
+    combinator::{opt, trace},
+    error::ContextError,
+    prelude::*,
+};
 
 use crate::{
     OwnedTag,
@@ -35,6 +39,7 @@ use crate::{
 /// let mut parser = compound_parser(SnbtDecodeOptions::JAVA_1_12_0);
 /// assert!(parser.parse("{'single': 'quotes'}").is_err());
 /// ```
+#[must_use]
 pub fn compound_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Vec<(Cow<'s, str>, OwnedTag)>, ContextError> {

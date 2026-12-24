@@ -64,6 +64,7 @@ impl OwnedList {
     /// let v = OwnedList::Byte(vec![1]);
     /// assert!(!v.is_empty());
     /// ```
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         match_all!(self, |v| v.is_empty())
     }
@@ -79,6 +80,7 @@ impl OwnedList {
     /// let a = OwnedList::Byte(vec![1, 2, 3]);
     /// assert_eq!(a.len(), 3);
     /// ```
+    #[must_use]
     pub fn len(&self) -> usize {
         match_all!(self, |v| v.len())
     }
@@ -94,6 +96,7 @@ impl OwnedList {
     /// assert_eq!(OwnedList::Short(vec![]).tag(), TagType::Short);
     /// assert_eq!(OwnedList::Int(vec![]).tag(), TagType::Int);
     /// ```
+    #[must_use]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End(_) => TagType::End,
@@ -146,6 +149,7 @@ impl OwnedList {
     /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
     /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
     /// ```
+    #[must_use]
     pub fn display(&self, options: SnbtEncodeOptions) -> SnbtDisplayer<&Self> {
         SnbtDisplayer {
             data: self,
@@ -182,6 +186,11 @@ impl OwnedList {
     ///     30, 0, // Element 3 = 30, little endian
     /// ]);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -425,6 +434,7 @@ impl<'a> BorrowedList<'a> {
     /// let v = BorrowedList::Byte(&[1]);
     /// assert!(!v.is_empty());
     /// ```
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         match_all!(self, |v| v.is_empty())
     }
@@ -440,6 +450,7 @@ impl<'a> BorrowedList<'a> {
     /// let a = BorrowedList::Byte(&[1, 2, 3]);
     /// assert_eq!(a.len(), 3);
     /// ```
+    #[must_use]
     pub fn len(&self) -> usize {
         match_all!(self, |v| v.len())
     }
@@ -458,6 +469,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(v.get(2), Some(30_i8.into()));
     /// assert_eq!(v.get(3), None);
     /// ```
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<BorrowedTag<'a>> {
         match self {
             Self::End(v) => v.get(index).map(|&e| e.into()),
@@ -493,6 +505,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(iterator.next(), Some(4_i8.into()));
     /// assert_eq!(iterator.next(), None);
     /// ```
+    #[must_use]
     pub fn iter(self) -> BorrowedListIter<'a> {
         BorrowedListIter {
             list: self,
@@ -511,6 +524,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(BorrowedList::Short(&[]).tag(), TagType::Short);
     /// assert_eq!(BorrowedList::Int(&[]).tag(), TagType::Int);
     /// ```
+    #[must_use]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End(_) => TagType::End,
@@ -541,6 +555,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
     /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
     /// ```
+    #[must_use]
     pub fn display(&'a self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self> {
         SnbtDisplayer {
             data: *self,
@@ -562,6 +577,7 @@ impl<'a> BorrowedList<'a> {
     ///     OwnedList::Byte(vec![1, 2, 3]),
     /// );
     /// ```
+    #[must_use]
     pub fn into_owned(&self) -> OwnedList {
         match self {
             Self::End(v) => OwnedList::End(v.to_vec()),
@@ -572,7 +588,7 @@ impl<'a> BorrowedList<'a> {
             Self::Float(v) => OwnedList::Float(v.to_vec()),
             Self::Double(v) => OwnedList::Double(v.to_vec()),
             Self::ByteArray(v) => v.iter().map(|e| e.to_vec()).collect(),
-            Self::String(v) => v.iter().map(|e| e.to_string()).collect(),
+            Self::String(v) => v.iter().map(ToString::to_string).collect(),
             Self::List(v) => v.iter().map(|e| e.clone().into_owned()).collect(),
             Self::Compound(v) => v
                 .iter()
@@ -616,6 +632,11 @@ impl<'a> BorrowedList<'a> {
     ///     30, 0, // Element 3 = 30, little endian
     /// ]);
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
+    /// to it.
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -632,7 +653,7 @@ impl<'a> BorrowedList<'a> {
             false => len.to_be_bytes(),
         })?;
 
-        for e in self.iter() {
+        for e in *self {
             e.write_untagged(w, options)?;
         }
 
@@ -656,6 +677,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(buf.len(), size);
     /// assert_eq!(buf.capacity(), size);
     /// ```
+    #[must_use]
     pub fn serialized_size(&self) -> u64 {
         core::mem::size_of::<TagType>() as u64
             + core::mem::size_of::<i32>() as u64
@@ -776,6 +798,7 @@ impl<'a> CowList<'a> {
     /// let v = CowList::Byte((&[1]).into());
     /// assert!(!v.is_empty());
     /// ```
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         match_all!(self, |v| v.is_empty())
     }
@@ -791,6 +814,7 @@ impl<'a> CowList<'a> {
     /// let a = CowList::Byte((&[1, 2, 3]).into());
     /// assert_eq!(a.len(), 3);
     /// ```
+    #[must_use]
     pub fn len(&self) -> usize {
         match_all!(self, |v| v.len())
     }
@@ -808,6 +832,7 @@ impl<'a> CowList<'a> {
     ///     BorrowedList::Byte(slice)
     /// );
     /// ```
+    #[must_use]
     pub fn as_borrowed(&'a self) -> BorrowedList<'a> {
         match self {
             Self::End(v) => BorrowedList::End(v),
@@ -840,6 +865,7 @@ impl<'a> CowList<'a> {
     /// assert_eq!(v.get(2), Some(30_i8.into()));
     /// assert_eq!(v.get(3), None);
     /// ```
+    #[must_use]
     pub fn get(&'a self, index: usize) -> Option<BorrowedTag<'a>> {
         match self {
             Self::End(v) => v.get(index).map(|&e| e.into()),
@@ -869,6 +895,7 @@ impl<'a> CowList<'a> {
     /// assert_eq!(CowList::Short((&[]).into()).tag(), TagType::Short);
     /// assert_eq!(CowList::Int((&[]).into()).tag(), TagType::Int);
     /// ```
+    #[must_use]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End(_) => TagType::End,
@@ -899,6 +926,7 @@ impl<'a> CowList<'a> {
     /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
     /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
     /// ```
+    #[must_use]
     pub fn display(&'a self, options: SnbtEncodeOptions) -> SnbtDisplayer<&'a Self> {
         SnbtDisplayer {
             data: self,
@@ -1017,7 +1045,7 @@ impl<'a> From<&'a [()]> for CowList<'a> {
     }
 }
 
-impl<'a> From<Vec<()>> for CowList<'a> {
+impl From<Vec<()>> for CowList<'_> {
     fn from(value: Vec<()>) -> Self {
         Self::End(Cow::Owned(value))
     }

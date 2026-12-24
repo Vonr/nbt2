@@ -4,11 +4,11 @@ use std::{borrow::Cow, fmt::Display};
 
 use winnow::{
     ascii::Caseless,
-    combinator::*,
+    combinator::{alt, dispatch, eof, fail, not, opt, peek, terminated, trace},
     error::{ContextError, FromExternalError, StrContext},
     prelude::*,
     stream::{AsChar, ContainsToken},
-    token::*,
+    token::{any, one_of, take_while},
 };
 
 use crate::{
@@ -45,6 +45,7 @@ use crate::{
 ///     assert_eq!(parser.parse(&s), Ok(signed));
 /// }
 /// ```
+#[must_use]
 pub fn byte_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
@@ -56,7 +57,7 @@ pub fn byte_parser<'s>(
             _ => fail
         }).parse_next(input)? {
             return Ok(b)
-        };
+        }
 
         let ParsedInnerInteger {
             digits,
@@ -72,12 +73,9 @@ pub fn byte_parser<'s>(
 
         if !is_unsigned && is_negative {
             u8::from_str_radix(&digits, radix)
-                .map(|v| {
-                    if v <= i8::MAX as u8 {
-                        -(v as i8)
-                    } else {
-                        v as i8
-                    }
+                .map(|v| match i8::try_from(v) {
+                    Ok(_) => -v.cast_signed(),
+                    Err(_) => v.cast_signed(),
                 })
                 .map_err(|e| ContextError::from_external_error(input, e))
         } else {
@@ -118,6 +116,7 @@ pub fn byte_parser<'s>(
 ///     assert_eq!(parser.parse(&s), Ok(signed));
 /// }
 /// ```
+#[must_use]
 pub fn short_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
@@ -146,12 +145,9 @@ pub fn short_parser<'s>(
 
         if !is_unsigned && is_negative {
             u16::from_str_radix(&digits, radix)
-                .map(|v| {
-                    if v <= i16::MAX as u16 {
-                        -(v as i16)
-                    } else {
-                        v as i16
-                    }
+                .map(|v| match i16::try_from(v) {
+                    Ok(_) => -v.cast_signed(),
+                    Err(_) => v.cast_signed(),
                 })
                 .map_err(|e| ContextError::from_external_error(input, e))
         } else {
@@ -182,6 +178,7 @@ pub fn short_parser<'s>(
 /// assert!(parser.parse("").is_err());
 /// assert!(parser.parse("4294967296").is_err());
 /// ```
+#[must_use]
 pub fn int_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
@@ -208,12 +205,9 @@ pub fn int_parser<'s>(
 
         if !is_unsigned && is_negative {
             u32::from_str_radix(&digits, radix)
-                .map(|v| {
-                    if v <= i32::MAX as u32 {
-                        -(v as i32)
-                    } else {
-                        v as i32
-                    }
+                .map(|v| match i32::try_from(v) {
+                    Ok(_) => -v.cast_signed(),
+                    Err(_) => v.cast_signed(),
                 })
                 .map_err(|e| ContextError::from_external_error(input, e))
         } else {
@@ -246,6 +240,7 @@ pub fn int_parser<'s>(
 /// assert!(parser.parse("L").is_err());
 /// assert!(parser.parse("18446744073709551616l").is_err());
 /// ```
+#[must_use]
 pub fn long_parser<'s>(
     options: SnbtDecodeOptions,
     in_array: bool,
@@ -277,12 +272,9 @@ pub fn long_parser<'s>(
 
         if !is_unsigned && is_negative {
             u64::from_str_radix(&digits, radix)
-                .map(|v| {
-                    if v <= i64::MAX as u64 {
-                        -(v as i64)
-                    } else {
-                        v as i64
-                    }
+                .map(|v| match i64::try_from(v) {
+                    Ok(_) => -v.cast_signed(),
+                    Err(_) => v.cast_signed(),
                 })
                 .map_err(|e| ContextError::from_external_error(input, e))
         } else {
@@ -321,6 +313,7 @@ pub fn long_parser<'s>(
 ///     assert_eq!(parser.parse(&s).map(i64::from), Ok(i.into()));
 /// }
 /// ```
+#[must_use]
 pub fn integral_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Integral, ContextError> {
@@ -331,7 +324,7 @@ pub fn integral_parser<'s>(
             _ => fail
         }).parse_next(input)? {
             return Ok(b)
-        };
+        }
 
         let ParsedInnerInteger {
             radix,
@@ -354,39 +347,27 @@ pub fn integral_parser<'s>(
         if !is_unsigned && is_negative {
             match type_suffix.unwrap_or_default() {
                 TypeSuffix::Byte => u8::from_str_radix(digits, radix)
-                    .map(|v| {
-                        if v <= i8::MAX as u8 {
-                            -(v as i8)
-                        } else {
-                            v as i8
-                        }
+                    .map(|v| match i8::try_from(v) {
+                        Ok(_) => -v.cast_signed(),
+                        Err(_) => v.cast_signed(),
                     })
                     .map(Integral::Byte),
                 TypeSuffix::Short => u16::from_str_radix(digits, radix)
-                    .map(|v| {
-                        if v <= i16::MAX as u16 {
-                            -(v as i16)
-                        } else {
-                            v as i16
-                        }
+                    .map(|v| match i16::try_from(v) {
+                        Ok(_) => -v.cast_signed(),
+                        Err(_) => v.cast_signed(),
                     })
                     .map(Integral::Short),
                 TypeSuffix::Int => u32::from_str_radix(digits, radix)
-                    .map(|v| {
-                        if v <= i32::MAX as u32 {
-                            -(v as i32)
-                        } else {
-                            v as i32
-                        }
+                    .map(|v| match i32::try_from(v) {
+                        Ok(_) => -v.cast_signed(),
+                        Err(_) => v.cast_signed(),
                     })
                     .map(Integral::Int),
                 TypeSuffix::Long => u64::from_str_radix(digits, radix)
-                    .map(|v| {
-                        if v <= i64::MAX as u64 {
-                            -(v as i64)
-                        } else {
-                            v as i64
-                        }
+                    .map(|v| match i64::try_from(v) {
+                        Ok(_) => -v.cast_signed(),
+                        Err(_) => v.cast_signed(),
                     })
                     .map(Integral::Long),
             }
@@ -554,6 +535,8 @@ pub(crate) fn integer_inner<'s>(
 /// assert_eq!(parser.parse(".5E1d"), Ok(5.0_f64));
 /// assert_eq!(parser.parse("6_0E-1d"), Ok(6.0_f64));
 /// ```
+#[must_use]
+#[allow(clippy::similar_names)]
 pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64, ContextError> {
     trace("double", move |input: &mut &'s str| {
         let initial = *input;
@@ -626,6 +609,8 @@ pub fn double_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f64
 /// assert_eq!(parser.parse(".5E1f"), Ok(5.0_f32));
 /// assert_eq!(parser.parse("6_0E-1f"), Ok(6.0_f32));
 /// ```
+#[allow(clippy::similar_names)]
+#[must_use]
 pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32, ContextError> {
     trace("float", move |input: &mut &'s str| {
         let initial = *input;
@@ -693,12 +678,12 @@ pub fn float_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, f32,
 /// assert_eq!(parser.parse(".5E1f"), Ok(Float::Single(5.0_f32)));
 /// assert_eq!(parser.parse("6_0E-1"), Ok(Float::Double(6.0_f64)));
 /// ```
+#[allow(clippy::similar_names)]
+#[must_use]
 pub fn floating_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Float, ContextError> {
     trace("floating_parser", move |input: &mut &'s str| {
-        let initial = *input;
-
         fn digitn<'s, const N: usize>(
             options: SnbtDecodeOptions,
         ) -> impl Parser<&'s str, &'s str, ContextError> + Copy {
@@ -713,6 +698,8 @@ pub fn floating_parser<'s>(
                 }
             }
         }
+
+        let initial = *input;
 
         let digit0 = || trace("digit0", digitn::<0>(options));
         let digit1 = || trace("digit1", digitn::<1>(options));
@@ -790,8 +777,7 @@ impl<T> Requirement<T> {
 impl<T, V: ContainsToken<T>> ContainsToken<T> for Requirement<V> {
     fn contains_token(&self, token: T) -> bool {
         match self {
-            Requirement::Required(v) => v.contains_token(token),
-            Requirement::Optional(v) => v.contains_token(token),
+            Requirement::Required(v) | Requirement::Optional(v) => v.contains_token(token),
         }
     }
 }

@@ -1,10 +1,10 @@
 //! Parsers for SNBT arrays.
 
 use winnow::{
-    combinator::*,
+    combinator::{delimited, opt, trace},
     error::{ContextError, StrContext},
     prelude::*,
-    token::*,
+    token::one_of,
 };
 
 use crate::{
@@ -28,6 +28,7 @@ use crate::{
 ///
 /// assert_eq!(parser.parse("[B; 0b, 0b1, 0b10b, 0x3, 0x4sb, 0b101ub]"), Ok(vec![0, 1, 2, 3, 4, 5]));
 /// ```
+#[must_use]
 pub fn byte_array_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Vec<i8>, ContextError> {
@@ -83,6 +84,7 @@ pub fn byte_array_parser<'s>(
 ///
 /// assert_eq!(parser.parse("[I; 0i, 0b1, 0b10i, 0x3, 0x4I, 5si]"), Ok(vec![0, 1, 2, 3, 4, 5]));
 /// ```
+#[must_use]
 pub fn int_array_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Vec<i32>, ContextError> {
@@ -146,6 +148,7 @@ pub fn int_array_parser<'s>(
 ///
 /// assert_eq!(parser.parse("[L; 0l, 0b1, 0b10l, 0x3, 0x4L, 5sl]"), Ok(vec![0, 1, 2, 3, 4, 5]));
 /// ```
+#[must_use]
 pub fn long_array_parser<'s>(
     options: SnbtDecodeOptions,
 ) -> impl Parser<&'s str, Vec<i64>, ContextError> {

@@ -3,11 +3,11 @@
 use std::borrow::Cow;
 
 use winnow::ascii::Caseless;
-use winnow::combinator::*;
+use winnow::combinator::{alt, delimited, dispatch, eof, fail, peek, repeat, terminated, trace};
 use winnow::error::ContextError;
 use winnow::error::StrContext;
 use winnow::prelude::*;
-use winnow::token::*;
+use winnow::token::{any, one_of};
 
 use crate::OwnedTag;
 use crate::snbt::SnbtDecodeOptions;
@@ -59,6 +59,7 @@ pub use strings::{quoted_string_parser, string_parser, unquoted_string_parser};
 /// assert_eq!(parser.parse("true"), Ok(OwnedTag::Byte(1)));
 /// assert_eq!(parser.parse("truee"), Ok(OwnedTag::String("truee".into())));
 /// ```
+#[must_use]
 pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, OwnedTag, ContextError> {
     trace("snbt", move |input: &mut &str| {
         delimited(
@@ -80,12 +81,12 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                     'f' | 'F' => trace("false", terminated(Caseless("false"), peek(alt((one_of((' ', ',', '\t', '\n', '\r')).void(), eof.void())))).value(OwnedTag::Byte(0))),
                     'b' if options.bool_operator => bool_operator_parser(options)
                         .context(StrContext::Label("bool operator"))
-                        .map(|v| OwnedTag::Byte(if v { 1 } else { 0 })),
+                        .map(|v| OwnedTag::Byte(i8::from(v))),
                     'u' if options.uuid_operator => uuid_operator_parser(options)
                         .context(StrContext::Label("uuid operator"))
                         .map(|v| OwnedTag::IntArray(v.into())),
                     '[' => alt((
-                        trace("array", dispatch! { peek(('[', ws, one_of(('b', 'B', 'i', 'I', 'l', 'L')), ws, ';').map(|(_, _, ty, _, _)| ty));
+                        trace("array", dispatch! { peek(('[', ws, one_of(('b', 'B', 'i', 'I', 'l', 'L')), ws, ';').map(|(_, (), ty, (), _)| ty));
                             'b' | 'B' => byte_array_parser(options)
                                 .context(StrContext::Label("byte array"))
                                 .map(OwnedTag::ByteArray),

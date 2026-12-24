@@ -29,6 +29,7 @@ use crate::nbt::{NbtDecodeOptions, parsers::numeric::short_parser};
 ///     Ok("Hello".into())
 /// );
 /// ```
+#[must_use]
 pub fn string_parser<'s>(
     options: NbtDecodeOptions,
 ) -> impl Parser<&'s [u8], Cow<'s, str>, ContextError> {
