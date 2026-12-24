@@ -1,5 +1,7 @@
 //! Parsers for NBT lists.
 
+use std::borrow::Cow;
+
 use winnow::{
     combinator::{fail, trace},
     error::ContextError,
@@ -8,7 +10,7 @@ use winnow::{
 };
 
 use crate::{
-    TagType,
+    CowTag, TagType,
     list::CowList,
     nbt::{
         NbtDecodeOptions,
@@ -99,10 +101,7 @@ pub fn list_parser<'s>(
                 .map(CowList::Double)
                 .parse_next(input),
             TagType::ByteArray => {
-                let mut vec = match options.trusted {
-                    true => Vec::with_capacity(len),
-                    false => Vec::new(),
-                };
+                let mut vec = Vec::with_capacity(len.min(options.preallocation_max));
 
                 for _ in 0..len {
                     vec.push(byte_array_parser(options, None).parse_next(input)?);
@@ -111,10 +110,9 @@ pub fn list_parser<'s>(
                 Ok(CowList::ByteArray(vec.into()))
             }
             TagType::String => {
-                let mut vec = match options.trusted {
-                    true => Vec::with_capacity(len),
-                    false => Vec::new(),
-                };
+                let mut vec = Vec::with_capacity(len.min(
+                    options.preallocation_max / std::mem::size_of::<Cow<'_, [Cow<'_, str>]>>(),
+                ));
 
                 for _ in 0..len {
                     vec.push(string_parser(options).parse_next(input)?);
@@ -123,10 +121,9 @@ pub fn list_parser<'s>(
                 Ok(CowList::String(vec.into()))
             }
             TagType::List => {
-                let mut vec = match options.trusted {
-                    true => Vec::with_capacity(len),
-                    false => Vec::new(),
-                };
+                let mut vec = Vec::with_capacity(
+                    len.min(options.preallocation_max / std::mem::size_of::<CowList>()),
+                );
 
                 for _ in 0..len {
                     vec.push(list_parser(options).parse_next(input)?);
@@ -135,10 +132,10 @@ pub fn list_parser<'s>(
                 Ok(CowList::List(vec.into()))
             }
             TagType::Compound => {
-                let mut vec = match options.trusted {
-                    true => Vec::with_capacity(len),
-                    false => Vec::new(),
-                };
+                let mut vec = Vec::with_capacity(len.min(
+                    options.preallocation_max
+                        / std::mem::size_of::<Cow<'_, [Cow<'_, [(Cow<'_, str>, CowTag<'_>)]>]>>(),
+                ));
 
                 for _ in 0..len {
                     vec.push(compound_parser(options).parse_next(input)?.into());
@@ -147,10 +144,9 @@ pub fn list_parser<'s>(
                 Ok(CowList::Compound(vec.into()))
             }
             TagType::IntArray => {
-                let mut vec = match options.trusted {
-                    true => Vec::with_capacity(len),
-                    false => Vec::new(),
-                };
+                let mut vec = Vec::with_capacity(
+                    len.min(options.preallocation_max / std::mem::size_of::<Cow<'_, [i32]>>()),
+                );
 
                 for _ in 0..len {
                     vec.push(int_array_parser(options, None).parse_next(input)?);
@@ -159,10 +155,9 @@ pub fn list_parser<'s>(
                 Ok(CowList::IntArray(vec.into()))
             }
             TagType::LongArray => {
-                let mut vec = match options.trusted {
-                    true => Vec::with_capacity(len),
-                    false => Vec::new(),
-                };
+                let mut vec = Vec::with_capacity(
+                    len.min(options.preallocation_max / std::mem::size_of::<Cow<'_, [i64]>>()),
+                );
 
                 for _ in 0..len {
                     vec.push(long_array_parser(options, None).parse_next(input)?);

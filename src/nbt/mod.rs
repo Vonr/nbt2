@@ -7,8 +7,8 @@ pub mod parsers;
 #[derive(Clone, Copy, Default, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub struct NbtDecodeOptions {
-    /// Allows preallocating based on encoded lengths.
-    pub trusted: bool,
+    /// Allows preallocation up to this amount of bytes
+    pub preallocation_max: usize,
 
     /// Uses little endian for numbers, e.g. for Bedrock Edition.
     pub little_endian: bool,
@@ -28,7 +28,7 @@ pub struct NbtDecodeOptions {
 
 impl NbtDecodeOptions {
     pub const JAVA_1_0_0: Self = Self {
-        trusted: false,
+        preallocation_max: 0,
         little_endian: false,
         int_arrays: false,
         long_arrays: false,
@@ -51,9 +51,12 @@ impl NbtDecodeOptions {
         ..Self::JAVA_1_12_0
     };
 
-    /// Sets [`Self::trusted`] to the given value.
-    pub fn with_trust(self, trusted: bool) -> Self {
-        Self { trusted, ..self }
+    /// Sets [`Self::preallocation_max`] to the given value.
+    pub fn with_preallocation_max(self, preallocation_max: usize) -> Self {
+        Self {
+            preallocation_max,
+            ..self
+        }
     }
 
     /// Set [`Self::little_endian`] to `true`.

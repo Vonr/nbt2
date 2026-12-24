@@ -50,16 +50,35 @@ fn snbt_benches(criterion: &mut Criterion) {
 }
 
 fn bench_nbt_read(criterion: &mut Criterion, file_name: &str, s: &[u8]) {
-    let mut group = criterion.benchmark_group("nbt_read");
-    group.throughput(Throughput::Bytes(s.len() as u64));
+    let mut untrusted = criterion.benchmark_group("nbt_read/untrusted");
+    untrusted.throughput(Throughput::Bytes(s.len() as u64));
 
-    group.bench_function(file_name, |b| {
+    untrusted.bench_function(file_name, |b| {
         b.iter_batched_ref(
             || s,
             |s| {
                 nbt2::nbt::parsers::compound::root_compound_parser(NbtDecodeOptions::JAVA_1_21_5)
                     .parse(black_box(s))
                     .expect("Failed to parse NBT")
+            },
+            BatchSize::SmallInput,
+        )
+    });
+
+    drop(untrusted);
+
+    let mut trusted = criterion.benchmark_group("nbt_read/trusted");
+    trusted.throughput(Throughput::Bytes(s.len() as u64));
+
+    trusted.bench_function(file_name, |b| {
+        b.iter_batched_ref(
+            || s,
+            |s| {
+                nbt2::nbt::parsers::compound::root_compound_parser(
+                    NbtDecodeOptions::JAVA_1_21_5.with_preallocation_max(usize::MAX),
+                )
+                .parse(black_box(s))
+                .expect("Failed to parse NBT")
             },
             BatchSize::SmallInput,
         )
