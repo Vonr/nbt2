@@ -11,6 +11,7 @@ use crate::{
         SnbtEncodeOptions,
         display::{SnbtDisplayable, SnbtDisplayer},
     },
+    util::write_slice_endianed,
 };
 
 /// Represents the type of an NBT tag
@@ -294,26 +295,13 @@ impl OwnedTag {
                     )
                     .write_untagged(w, options)?;
 
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i32::to_le_bytes,
+                        i32::to_be_bytes,
+                        options.little_endian,
+                    )
                 } else {
                     BorrowedList::Int(v).write(w, options)
                 }
@@ -325,26 +313,13 @@ impl OwnedTag {
                     )
                     .write_untagged(w, options)?;
 
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i64::to_le_bytes,
+                        i64::to_be_bytes,
+                        options.little_endian,
+                    )
                 } else {
                     BorrowedList::Long(v).write(w, options)
                 }
@@ -624,26 +599,13 @@ impl<'a> BorrowedTag<'a> {
                     )
                     .write_untagged(w, options)?;
 
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in *v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i32::to_le_bytes,
+                        i32::to_be_bytes,
+                        options.little_endian,
+                    )
                 } else {
                     BorrowedList::Int(v).write(w, options)
                 }
@@ -655,26 +617,13 @@ impl<'a> BorrowedTag<'a> {
                     )
                     .write_untagged(w, options)?;
 
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in *v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i64::to_le_bytes,
+                        i64::to_be_bytes,
+                        options.little_endian,
+                    )
                 } else {
                     BorrowedList::Long(v).write(w, options)
                 }

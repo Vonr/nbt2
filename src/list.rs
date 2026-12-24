@@ -9,6 +9,7 @@ use crate::{
     nbt::NbtEncodeOptions,
     snbt::{SnbtEncodeOptions, display::SnbtDisplayer},
     tag::{CowTag, mutf8_len},
+    util::write_slice_endianed,
 };
 
 macro_rules! match_all {
@@ -206,114 +207,49 @@ impl OwnedList {
                     w.write_all(bytemuck::cast_slice(v))?;
                 }
                 Self::Short(v) => {
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }?;
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i16::to_le_bytes,
+                        i16::to_be_bytes,
+                        options.little_endian,
+                    )?;
                 }
                 Self::Int(v) => {
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }?;
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i32::to_le_bytes,
+                        i32::to_be_bytes,
+                        options.little_endian,
+                    )?;
                 }
                 Self::Long(v) => {
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }?;
+                    write_slice_endianed(
+                        w,
+                        v,
+                        i64::to_le_bytes,
+                        i64::to_be_bytes,
+                        options.little_endian,
+                    )?;
                 }
                 Self::Float(v) => {
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }?;
+                    write_slice_endianed(
+                        w,
+                        v,
+                        f32::to_le_bytes,
+                        f32::to_be_bytes,
+                        options.little_endian,
+                    )?;
                 }
                 Self::Double(v) => {
-                    cfg_select! {
-                        target_endian = "big" => match options.little_endian {
-                            true => {
-                                for e in v {
-                                    w.write_all(&e.to_le_bytes())?;
-                                }
-                                Ok(())
-                            }
-                            false => w.write_all(bytemuck::cast_slice(v)),
-                        },
-                        target_endian = "little" => match options.little_endian {
-                            true => w.write_all(bytemuck::cast_slice(v)),
-                            false => {
-                                for e in v {
-                                    w.write_all(&e.to_be_bytes())?;
-                                }
-                                Ok(())
-                            }
-                        },
-                    }?;
+                    write_slice_endianed(
+                        w,
+                        v,
+                        f64::to_le_bytes,
+                        f64::to_be_bytes,
+                        options.little_endian,
+                    )?;
                 }
                 Self::ByteArray(v) => {
                     for e in v {

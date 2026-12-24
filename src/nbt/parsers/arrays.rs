@@ -9,7 +9,10 @@ use winnow::{
     token::take,
 };
 
-use crate::nbt::{NbtDecodeOptions, parsers::numeric::int_parser};
+use crate::{
+    nbt::{NbtDecodeOptions, parsers::numeric::int_parser},
+    util::reinterpet_bytes,
+};
 
 /// Parses an NBT byte array.
 ///
@@ -43,16 +46,7 @@ pub fn byte_array_parser<'s>(
         })?;
         let elems = take(len).parse_next(input)?;
 
-        Ok(cfg_select! {
-            target_endian = "big" => match options.little_endian {
-                true => elems.iter().map(|&n| i8::from_le_bytes([n])).collect(),
-                false => bytemuck::cast_slice(elems).into(),
-            },
-            target_endian = "little" => match options.little_endian {
-                true => bytemuck::cast_slice(elems).into(),
-                false => elems.iter().map(|&n| i8::from_be_bytes([n])).collect(),
-            },
-        })
+        Ok(Cow::Borrowed(bytemuck::cast_slice(elems)))
     })
 }
 
@@ -63,16 +57,12 @@ pub(crate) fn short_array_parser<'s>(
     trace("short array", move |input: &mut &'s [u8]| {
         let elems = take(len * std::mem::size_of::<i16>()).parse_next(input)?;
 
-        Ok(cfg_select! {
-            target_endian = "big" => match options.little_endian {
-                true => elems.as_chunks().0.iter().map(|&a| i16::from_le_bytes(a)).collect(),
-                false => bytemuck::cast_slice(elems).into(),
-            },
-            target_endian = "little" => match options.little_endian {
-                true => bytemuck::cast_slice(elems).into(),
-                false => elems.as_chunks().0.iter().map(|&a| i16::from_be_bytes(a)).collect(),
-            },
-        })
+        Ok(reinterpet_bytes(
+            elems,
+            i16::from_le_bytes,
+            i16::from_be_bytes,
+            options.little_endian,
+        ))
     })
 }
 
@@ -169,16 +159,12 @@ pub fn long_array_parser<'s>(
         })?;
         let elems = take(len * std::mem::size_of::<i64>()).parse_next(input)?;
 
-        Ok(cfg_select! {
-            target_endian = "big" => match options.little_endian {
-                true => elems.as_chunks().0.iter().map(|&a| i64::from_le_bytes(a)).collect(),
-                false => bytemuck::cast_slice(elems).into(),
-            },
-            target_endian = "little" => match options.little_endian {
-                true => bytemuck::cast_slice(elems).into(),
-                false => elems.as_chunks().0.iter().map(|&a| i64::from_be_bytes(a)).collect(),
-            },
-        })
+        Ok(reinterpet_bytes(
+            elems,
+            i64::from_le_bytes,
+            i64::from_be_bytes,
+            options.little_endian,
+        ))
     })
 }
 
@@ -189,16 +175,12 @@ pub(crate) fn float_array_parser<'s>(
     trace("float array", move |input: &mut &'s [u8]| {
         let elems = take(len * std::mem::size_of::<f32>()).parse_next(input)?;
 
-        Ok(cfg_select! {
-            target_endian = "big" => match options.little_endian {
-                true => elems.as_chunks().0.iter().map(|&a| f32::from_le_bytes(a)).collect(),
-                false => bytemuck::cast_slice(elems).into(),
-            },
-            target_endian = "little" => match options.little_endian {
-                true => bytemuck::cast_slice(elems).into(),
-                false => elems.as_chunks().0.iter().map(|&a| f32::from_be_bytes(a)).collect(),
-            },
-        })
+        Ok(reinterpet_bytes(
+            elems,
+            f32::from_le_bytes,
+            f32::from_be_bytes,
+            options.little_endian,
+        ))
     })
 }
 
@@ -209,16 +191,12 @@ pub(crate) fn double_array_parser<'s>(
     trace("double array", move |input: &mut &'s [u8]| {
         let elems = take(len * std::mem::size_of::<f64>()).parse_next(input)?;
 
-        Ok(cfg_select! {
-            target_endian = "big" => match options.little_endian {
-                true => elems.as_chunks().0.iter().map(|&a| f64::from_le_bytes(a)).collect(),
-                false => bytemuck::cast_slice(elems).into(),
-            },
-            target_endian = "little" => match options.little_endian {
-                true => bytemuck::cast_slice(elems).into(),
-                false => elems.as_chunks().0.iter().map(|&a| f64::from_be_bytes(a)).collect(),
-            },
-        })
+        Ok(reinterpet_bytes(
+            elems,
+            f64::from_le_bytes,
+            f64::from_be_bytes,
+            options.little_endian,
+        ))
     })
 }
 
