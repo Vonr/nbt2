@@ -8,7 +8,7 @@ use crate::{
     BorrowedTag, OwnedTag, TagType,
     nbt::NbtEncodeOptions,
     snbt::{SnbtEncodeOptions, display::SnbtDisplayer},
-    tag::{CowTag, mutf8_len},
+    tag::{CowTag, mutf8_len, write_mutf8},
     util::write_slice_endianed,
 };
 
@@ -258,7 +258,7 @@ impl OwnedList {
                 }
                 Self::String(v) => {
                     for e in v {
-                        BorrowedTag::String(e.as_str()).write_untagged(w, options)?;
+                        write_mutf8(w, options, e.as_str())?;
                     }
                 }
                 Self::List(v) => {
@@ -270,7 +270,7 @@ impl OwnedList {
                     for c in v {
                         for (k, v) in c {
                             w.write_all(&[v.tag() as u8])?;
-                            BorrowedTag::String(k).write_untagged(w, options)?;
+                            write_mutf8(w, options, k)?;
                             v.write_untagged(w, options)?;
                         }
                         w.write_all(&[TagType::End as u8])?;

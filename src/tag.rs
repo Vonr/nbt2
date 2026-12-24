@@ -256,33 +256,22 @@ impl OwnedTag {
                 false => v.to_be_bytes(),
             }),
             Self::ByteArray(v) => {
-                BorrowedTag::Int(
-                    i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                )
-                .write_untagged(w, options)?;
+                let len =
+                    i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
+
+                w.write_all(&match options.little_endian {
+                    true => len.to_le_bytes(),
+                    false => len.to_be_bytes(),
+                })?;
 
                 w.write_all(bytemuck::cast_slice(v))
             }
-            Self::String(v) => {
-                // TODO: use a future `encode_into(&mut io::Write)`
-                let encoded = simd_cesu8::mutf8::encode(v);
-
-                w.write_all(&match options.little_endian {
-                    true => u16::try_from(encoded.len())
-                        .map_err(|_| Error::from(ErrorKind::InvalidData))?
-                        .to_le_bytes(),
-                    false => u16::try_from(encoded.len())
-                        .map_err(|_| Error::from(ErrorKind::InvalidData))?
-                        .to_be_bytes(),
-                })?;
-
-                w.write_all(&encoded)
-            }
+            Self::String(v) => write_mutf8(w, options, v),
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
                 for (k, v) in v.iter() {
                     w.write_all(&[v.tag() as u8])?;
-                    BorrowedTag::String(k).write_untagged(w, options)?;
+                    write_mutf8(w, options, k)?;
                     v.write_untagged(w, options)?;
                 }
 
@@ -290,10 +279,13 @@ impl OwnedTag {
             }
             Self::IntArray(v) => {
                 if options.int_arrays {
-                    BorrowedTag::Int(
-                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                    )
-                    .write_untagged(w, options)?;
+                    let len =
+                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
+
+                    w.write_all(&match options.little_endian {
+                        true => len.to_le_bytes(),
+                        false => len.to_be_bytes(),
+                    })?;
 
                     write_slice_endianed(
                         w,
@@ -308,10 +300,13 @@ impl OwnedTag {
             }
             Self::LongArray(v) => {
                 if options.long_arrays {
-                    BorrowedTag::Int(
-                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                    )
-                    .write_untagged(w, options)?;
+                    let len =
+                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
+
+                    w.write_all(&match options.little_endian {
+                        true => len.to_le_bytes(),
+                        false => len.to_be_bytes(),
+                    })?;
 
                     write_slice_endianed(
                         w,
@@ -560,44 +555,36 @@ impl<'a> BorrowedTag<'a> {
                 false => v.to_be_bytes(),
             }),
             Self::ByteArray(v) => {
-                BorrowedTag::Int(
-                    i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                )
-                .write_untagged(w, options)?;
+                let len =
+                    i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
+
+                w.write_all(&match options.little_endian {
+                    true => len.to_le_bytes(),
+                    false => len.to_be_bytes(),
+                })?;
 
                 w.write_all(bytemuck::cast_slice(v))
             }
-            Self::String(v) => {
-                // TODO: use a future `encode_into(&mut io::Write)`
-                let encoded = simd_cesu8::mutf8::encode(v);
-
-                w.write_all(&match options.little_endian {
-                    true => u16::try_from(encoded.len())
-                        .map_err(|_| Error::from(ErrorKind::InvalidData))?
-                        .to_le_bytes(),
-                    false => u16::try_from(encoded.len())
-                        .map_err(|_| Error::from(ErrorKind::InvalidData))?
-                        .to_be_bytes(),
-                })?;
-
-                w.write_all(&encoded)
-            }
+            Self::String(v) => write_mutf8(w, options, v),
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
-                for e in v.iter() {
-                    w.write_all(&[e.1.tag() as u8])?;
-                    BorrowedTag::String(&e.0).write_untagged(w, options)?;
-                    e.1.write_untagged(w, options)?;
+                for (k, v) in v.iter() {
+                    w.write_all(&[v.tag() as u8])?;
+                    write_mutf8(w, options, k)?;
+                    v.write_untagged(w, options)?;
                 }
 
                 w.write_all(&[TagType::End as u8])
             }
             Self::IntArray(v) => {
                 if options.int_arrays {
-                    BorrowedTag::Int(
-                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                    )
-                    .write_untagged(w, options)?;
+                    let len =
+                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
+
+                    w.write_all(&match options.little_endian {
+                        true => len.to_le_bytes(),
+                        false => len.to_be_bytes(),
+                    })?;
 
                     write_slice_endianed(
                         w,
@@ -612,10 +599,13 @@ impl<'a> BorrowedTag<'a> {
             }
             Self::LongArray(v) => {
                 if options.long_arrays {
-                    BorrowedTag::Int(
-                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?,
-                    )
-                    .write_untagged(w, options)?;
+                    let len =
+                        i32::try_from(v.len()).map_err(|_| Error::from(ErrorKind::InvalidData))?;
+
+                    w.write_all(&match options.little_endian {
+                        true => len.to_le_bytes(),
+                        false => len.to_be_bytes(),
+                    })?;
 
                     write_slice_endianed(
                         w,
@@ -1440,4 +1430,23 @@ pub(crate) fn mutf8_len(s: &str) -> usize {
     }
 
     len
+}
+
+// TODO: use a future `encode_into(&mut io::Write)`
+pub(crate) fn write_mutf8(
+    w: &mut impl std::io::Write,
+    options: NbtEncodeOptions,
+    v: &str,
+) -> Result<(), std::io::Error> {
+    let encoded = simd_cesu8::mutf8::encode(v);
+
+    let len = u16::try_from(encoded.len())
+        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))?;
+
+    w.write_all(&match options.little_endian {
+        true => len.to_le_bytes(),
+        false => len.to_be_bytes(),
+    })?;
+
+    w.write_all(&encoded)
 }
