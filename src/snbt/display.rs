@@ -55,6 +55,8 @@ trait WriteExt: Sized {
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
         SnbtDisplayer<<&'a V as SnbtDisplayable>::Output>: std::fmt::Display;
+
+    fn write_snbt_str(self, options: SnbtEncodeOptions, s: &str) -> Result<(), std::fmt::Error>;
 }
 
 impl WriteExt for &mut Formatter<'_> {
@@ -118,7 +120,7 @@ impl WriteExt for &mut Formatter<'_> {
                 self.write_char('{')?;
 
                 let inner = |f: &mut Formatter<'_>, k: &'a str, v: &'a V| -> std::fmt::Result {
-                    BorrowedTag::String(k).display(options).fmt(f)?;
+                    f.write_snbt_str(options, k)?;
                     match f.alternate() {
                         true => f.write_str(": "),
                         false => f.write_char(':'),
@@ -139,6 +141,107 @@ impl WriteExt for &mut Formatter<'_> {
             None => self.write_str("{}"),
         }
     }
+
+    fn write_snbt_str(
+        self,
+        options: SnbtEncodeOptions,
+        mut s: &str,
+    ) -> Result<(), std::fmt::Error> {
+        if s.is_empty() {
+            self.write_str("\"\"")?;
+        } else {
+            let bytes = s.as_bytes();
+
+            let escape = options.escape_sequences;
+            let extended_escape = options.extended_escape_sequences;
+            let quote_char = if char_may_start_unquoted(bytes[0])
+                && !s.eq_ignore_ascii_case("true")
+                && !s.eq_ignore_ascii_case("false")
+                && bytes.iter().skip(1).all(|&c| char_may_be_unquoted(c))
+            {
+                None
+            } else if options.single_quotes && {
+                let (has_double, has_single) = s
+                    .chars()
+                    .fold((false, false), |(has_double, has_single), c| {
+                        (has_double || c == '"', has_single || c == '\'')
+                    });
+                has_double && has_single
+            } {
+                Some('\'')
+            } else {
+                Some('"')
+            };
+
+            let quote = |f: &mut Formatter<'_>| {
+                if let Some(c) = quote_char {
+                    f.write_char(c)
+                } else {
+                    Ok(())
+                }
+            };
+
+            quote(self)?;
+
+            while let Some(c) = s.chars().next() {
+                match c.len_utf8() {
+                    1 => {
+                        if escape && (c == '\\' || quote_char.is_some_and(|q| q == c)) {
+                            self.write_char('\\')?;
+                            self.write_char(c)?;
+                            s = &s[1..];
+                        } else if !extended_escape || (' '..='~').contains(&c) {
+                            let len = 1 + s.as_bytes()[1..]
+                                .iter()
+                                .take_while(|&&c| {
+                                    !(escape
+                                        && (c == b'\\' || quote_char.is_some_and(|q| q as u8 == c)))
+                                        && (!extended_escape || (b' '..=b'~').contains(&c))
+                                })
+                                .count();
+                            self.write_str(&s[..len])?;
+                            s = &s[len..];
+                        } else {
+                            self.write_str("\\x")?;
+                            self.write_str(u8_to_hex(c as u8))?;
+                            s = &s[1..];
+                        }
+                    }
+                    2 if extended_escape => {
+                        self.write_str("\\u")?;
+                        let bytes = u16::to_be_bytes(c as u16);
+                        self.write_str(u8_to_hex(bytes[0]))?;
+                        self.write_str(u8_to_hex(bytes[1]))?;
+                        s = &s[2..];
+                    }
+                    3 if extended_escape => {
+                        self.write_str("\\U00")?;
+                        let bytes = u32::to_be_bytes(c as u32);
+                        self.write_str(u8_to_hex(bytes[1]))?;
+                        self.write_str(u8_to_hex(bytes[2]))?;
+                        self.write_str(u8_to_hex(bytes[3]))?;
+                        s = &s[3..];
+                    }
+                    4 if extended_escape => {
+                        self.write_str("\\U")?;
+                        let bytes = u32::to_be_bytes(c as u32);
+                        self.write_str(u8_to_hex(bytes[0]))?;
+                        self.write_str(u8_to_hex(bytes[1]))?;
+                        self.write_str(u8_to_hex(bytes[2]))?;
+                        self.write_str(u8_to_hex(bytes[3]))?;
+                        s = &s[4..];
+                    }
+                    _ => {
+                        self.write_char(c)?;
+                    }
+                }
+            }
+
+            quote(self)?;
+        }
+
+        Ok(())
+    }
 }
 
 impl<T> Copy for SnbtDisplayer<T> where T: Copy {}
@@ -158,10 +261,7 @@ impl Display for SnbtDisplayer<&OwnedTag> {
                 f.write_iter(v)?;
                 f.write_char(']')
             }
-            OwnedTag::String(v) => {
-                let options = self.options;
-                BorrowedTag::String(v).display(options).fmt(f)
-            }
+            OwnedTag::String(v) => f.write_snbt_str(self.options, v),
             OwnedTag::List(v) => v.display(self.options).fmt(f),
             OwnedTag::Compound(v) => f.write_compound(v, self.options, false),
             OwnedTag::IntArray(v) => {
@@ -205,106 +305,13 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                 f.write_iter(v)?;
                 f.write_char(']')
             }
-            BorrowedTag::String(mut v) => {
-                if v.is_empty() {
-                    f.write_str("\"\"")?;
-                } else {
-                    let bytes = v.as_bytes();
-
-                    let escape = self.options.escape_sequences;
-                    let extended_escape = self.options.extended_escape_sequences;
-                    let quote_char = if char_may_start_unquoted(bytes[0])
-                        && !v.eq_ignore_ascii_case("true")
-                        && !v.eq_ignore_ascii_case("false")
-                        && bytes.iter().skip(1).all(|&c| char_may_be_unquoted(c))
-                    {
-                        None
-                    } else if self.options.single_quotes && {
-                        let (has_double, has_single) =
-                            v.chars()
-                                .fold((false, false), |(has_double, has_single), c| {
-                                    (has_double || c == '"', has_single || c == '\'')
-                                });
-                        has_double && has_single
-                    } {
-                        Some('\'')
-                    } else {
-                        Some('"')
-                    };
-
-                    let quote = |f: &mut Formatter<'_>| {
-                        if let Some(c) = quote_char {
-                            f.write_char(c)
-                        } else {
-                            Ok(())
-                        }
-                    };
-
-                    quote(f)?;
-
-                    while let Some(c) = v.chars().next() {
-                        match c.len_utf8() {
-                            1 => {
-                                if escape && (c == '\\' || quote_char.is_some_and(|q| q == c)) {
-                                    f.write_char('\\')?;
-                                    f.write_char(c)?;
-                                    v = &v[1..];
-                                } else if !extended_escape || (' '..='~').contains(&c) {
-                                    let len = 1 + v.as_bytes()[1..]
-                                        .iter()
-                                        .take_while(|&&c| {
-                                            !(escape
-                                                && (c == b'\\'
-                                                    || quote_char.is_some_and(|q| q as u8 == c)))
-                                                && (!extended_escape || (b' '..=b'~').contains(&c))
-                                        })
-                                        .count();
-                                    f.write_str(&v[..len])?;
-                                    v = &v[len..];
-                                } else {
-                                    f.write_str("\\x")?;
-                                    f.write_str(u8_to_hex(c as u8))?;
-                                    v = &v[1..];
-                                }
-                            }
-                            2 if extended_escape => {
-                                f.write_str("\\u")?;
-                                let bytes = u16::to_be_bytes(c as u16);
-                                f.write_str(u8_to_hex(bytes[0]))?;
-                                f.write_str(u8_to_hex(bytes[1]))?;
-                                v = &v[2..];
-                            }
-                            3 if extended_escape => {
-                                f.write_str("\\U00")?;
-                                let bytes = u32::to_be_bytes(c as u32);
-                                f.write_str(u8_to_hex(bytes[1]))?;
-                                f.write_str(u8_to_hex(bytes[2]))?;
-                                f.write_str(u8_to_hex(bytes[3]))?;
-                                v = &v[3..];
-                            }
-                            4 if extended_escape => {
-                                f.write_str("\\U")?;
-                                let bytes = u32::to_be_bytes(c as u32);
-                                f.write_str(u8_to_hex(bytes[0]))?;
-                                f.write_str(u8_to_hex(bytes[1]))?;
-                                f.write_str(u8_to_hex(bytes[2]))?;
-                                f.write_str(u8_to_hex(bytes[3]))?;
-                                v = &v[4..];
-                            }
-                            _ => {
-                                f.write_char(c)?;
-                            }
-                        }
-                    }
-
-                    quote(f)?;
-                }
-
-                Ok(())
-            }
+            BorrowedTag::String(v) => f.write_snbt_str(self.options, v),
             BorrowedTag::List(v) => {
-                f.write_char('[')?;
                 if v.is_empty() {
+                    f.write_str("[]")
+                } else {
+                    f.write_char('[')?;
+
                     if let BorrowedList::Compound(compounds) = v {
                         let fmt =
                             |f: &mut std::fmt::Formatter<'_>,
@@ -366,21 +373,22 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                         BorrowedList::Double(v) => fmt(f, v.iter().copied(), self.options),
                         BorrowedList::ByteArray(v) => {
                             let mut iter = v.iter();
-                            BorrowedTag::from(iter.next().unwrap().as_ref())
-                                .display(self.options)
-                                .fmt(f)?;
+                            f.write_str_alt("[B;", "[B; ")?;
+                            f.write_iter(iter.next().unwrap().iter())?;
+                            f.write_char(']')?;
                             for e in iter {
-                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                                f.write_str_alt(",[B;", ", [B; ")?;
+                                f.write_iter(e.iter())?;
+                                f.write_char(']')?;
                             }
                             Ok(())
                         }
                         BorrowedList::String(v) => {
                             let mut iter = v.iter();
-                            BorrowedTag::from(iter.next().unwrap().as_ref())
-                                .display(self.options)
-                                .fmt(f)?;
+                            f.write_snbt_str(self.options, iter.next().unwrap())?;
                             for e in iter {
-                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                                f.write_comma()?;
+                                f.write_snbt_str(self.options, e)?;
                             }
                             Ok(())
                         }
@@ -412,30 +420,34 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                         }
                         BorrowedList::IntArray(v) => {
                             let mut iter = v.iter();
-                            BorrowedTag::from(iter.next().unwrap().as_ref())
-                                .display(self.options)
-                                .fmt(f)?;
+                            f.write_str_alt("[I;", "[I; ")?;
+                            f.write_iter(iter.next().unwrap().iter())?;
+                            f.write_char(']')?;
                             for e in iter {
-                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                                f.write_str_alt(",[I;", ", [I; ")?;
+                                f.write_iter(e.iter())?;
+                                f.write_char(']')?;
                             }
 
                             Ok(())
                         }
                         BorrowedList::LongArray(v) => {
                             let mut iter = v.iter();
-                            BorrowedTag::from(iter.next().unwrap().as_ref())
-                                .display(self.options)
-                                .fmt(f)?;
+                            f.write_str_alt("[L;", "[L; ")?;
+                            f.write_iter(iter.next().unwrap().iter())?;
+                            f.write_char(']')?;
                             for e in iter {
-                                f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                                f.write_str_alt(",[L;", ", [L; ")?;
+                                f.write_iter(e.iter())?;
+                                f.write_char(']')?;
                             }
 
                             Ok(())
                         }
                     }?;
-                }
 
-                f.write_char(']')
+                    f.write_char(']')
+                }
             }
             BorrowedTag::Compound(v) => f.write_compound(v, self.options, true),
             BorrowedTag::IntArray(v) => {
@@ -488,11 +500,13 @@ impl Display for SnbtDisplayer<&OwnedList> {
             OwnedList::Double(v) => f.write_iter(v.iter().copied().map(Float::Double)),
             OwnedList::ByteArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_slice())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[B;", "[B; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_slice()).display(self.options))?;
+                    f.write_str_alt(",[B;", ", [B; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
@@ -500,16 +514,10 @@ impl Display for SnbtDisplayer<&OwnedList> {
             OwnedList::String(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    {
-                        let options = self.options;
-                        BorrowedTag::String(first).display(options).fmt(f)
-                    }?;
+                    f.write_snbt_str(self.options, first)?;
                     for e in iter {
                         f.write_comma()?;
-                        {
-                            let options = self.options;
-                            BorrowedTag::String(e).display(options).fmt(f)
-                        }?;
+                        f.write_snbt_str(self.options, e)?;
                     }
                 }
 
@@ -544,22 +552,26 @@ impl Display for SnbtDisplayer<&OwnedList> {
             }
             OwnedList::IntArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_slice())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[I;", "[I; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_slice()).display(self.options))?;
+                    f.write_str_alt(",[I;", ", [I; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
             }
             OwnedList::LongArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_slice())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[L;", "[L; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_slice()).display(self.options))?;
+                    f.write_str_alt(",[L;", ", [L; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
@@ -589,11 +601,13 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
             BorrowedList::Double(v) => f.write_iter(v.iter().copied().map(Float::Double)),
             BorrowedList::ByteArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_ref())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[B;", "[B; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                    f.write_str_alt(",[B;", ", [B; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
@@ -601,16 +615,10 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
             BorrowedList::String(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    {
-                        let options = self.options;
-                        BorrowedTag::String(first).display(options).fmt(f)
-                    }?;
+                    f.write_snbt_str(self.options, first)?;
                     for e in iter {
                         f.write_comma()?;
-                        {
-                            let options = self.options;
-                            BorrowedTag::String(e).display(options).fmt(f)
-                        }?;
+                        f.write_snbt_str(self.options, e)?;
                     }
                 }
 
@@ -646,22 +654,26 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
             }
             BorrowedList::IntArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_ref())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[I;", "[I; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                    f.write_str_alt(",[I;", ", [I; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
             }
             BorrowedList::LongArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_ref())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[L;", "[L; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                    f.write_str_alt(",[L;", ", [L; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
@@ -691,11 +703,13 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             CowList::Double(v) => f.write_iter(v.iter().copied().map(Float::Double)),
             CowList::ByteArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_ref())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[B;", "[B; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                    f.write_str_alt(",[B;", ", [B; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
@@ -703,16 +717,10 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             CowList::String(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    {
-                        let options = self.options;
-                        BorrowedTag::String(first).display(options).fmt(f)
-                    }?;
+                    f.write_snbt_str(self.options, first)?;
                     for e in iter {
                         f.write_comma()?;
-                        {
-                            let options = self.options;
-                            BorrowedTag::String(e).display(options).fmt(f)
-                        }?;
+                        f.write_snbt_str(self.options, e)?;
                     }
                 }
 
@@ -748,22 +756,26 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             }
             CowList::IntArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_ref())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[I;", "[I; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                    f.write_str_alt(",[I;", ", [I; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
             }
             CowList::LongArray(v) => {
                 let mut iter = v.iter();
-                BorrowedTag::from(iter.next().unwrap().as_ref())
-                    .display(self.options)
-                    .fmt(f)?;
+                f.write_str_alt("[L;", "[L; ")?;
+                f.write_iter(iter.next().unwrap().iter())?;
+                f.write_char(']')?;
                 for e in iter {
-                    f.write_cont(BorrowedTag::from(e.as_ref()).display(self.options))?;
+                    f.write_str_alt(",[L;", ", [L; ")?;
+                    f.write_iter(e.iter())?;
+                    f.write_char(']')?;
                 }
 
                 Ok(())
@@ -774,263 +786,8 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
     }
 }
 
+#[inline]
 fn u8_to_hex(v: u8) -> &'static str {
-    match v {
-        0 => "00",
-        1 => "01",
-        2 => "02",
-        3 => "03",
-        4 => "04",
-        5 => "05",
-        6 => "06",
-        7 => "07",
-        8 => "08",
-        9 => "09",
-        10 => "0a",
-        11 => "0b",
-        12 => "0c",
-        13 => "0d",
-        14 => "0e",
-        15 => "0f",
-        16 => "10",
-        17 => "11",
-        18 => "12",
-        19 => "13",
-        20 => "14",
-        21 => "15",
-        22 => "16",
-        23 => "17",
-        24 => "18",
-        25 => "19",
-        26 => "1a",
-        27 => "1b",
-        28 => "1c",
-        29 => "1d",
-        30 => "1e",
-        31 => "1f",
-        32 => "20",
-        33 => "21",
-        34 => "22",
-        35 => "23",
-        36 => "24",
-        37 => "25",
-        38 => "26",
-        39 => "27",
-        40 => "28",
-        41 => "29",
-        42 => "2a",
-        43 => "2b",
-        44 => "2c",
-        45 => "2d",
-        46 => "2e",
-        47 => "2f",
-        48 => "30",
-        49 => "31",
-        50 => "32",
-        51 => "33",
-        52 => "34",
-        53 => "35",
-        54 => "36",
-        55 => "37",
-        56 => "38",
-        57 => "39",
-        58 => "3a",
-        59 => "3b",
-        60 => "3c",
-        61 => "3d",
-        62 => "3e",
-        63 => "3f",
-        64 => "40",
-        65 => "41",
-        66 => "42",
-        67 => "43",
-        68 => "44",
-        69 => "45",
-        70 => "46",
-        71 => "47",
-        72 => "48",
-        73 => "49",
-        74 => "4a",
-        75 => "4b",
-        76 => "4c",
-        77 => "4d",
-        78 => "4e",
-        79 => "4f",
-        80 => "50",
-        81 => "51",
-        82 => "52",
-        83 => "53",
-        84 => "54",
-        85 => "55",
-        86 => "56",
-        87 => "57",
-        88 => "58",
-        89 => "59",
-        90 => "5a",
-        91 => "5b",
-        92 => "5c",
-        93 => "5d",
-        94 => "5e",
-        95 => "5f",
-        96 => "60",
-        97 => "61",
-        98 => "62",
-        99 => "63",
-        100 => "64",
-        101 => "65",
-        102 => "66",
-        103 => "67",
-        104 => "68",
-        105 => "69",
-        106 => "6a",
-        107 => "6b",
-        108 => "6c",
-        109 => "6d",
-        110 => "6e",
-        111 => "6f",
-        112 => "70",
-        113 => "71",
-        114 => "72",
-        115 => "73",
-        116 => "74",
-        117 => "75",
-        118 => "76",
-        119 => "77",
-        120 => "78",
-        121 => "79",
-        122 => "7a",
-        123 => "7b",
-        124 => "7c",
-        125 => "7d",
-        126 => "7e",
-        127 => "7f",
-        128 => "80",
-        129 => "81",
-        130 => "82",
-        131 => "83",
-        132 => "84",
-        133 => "85",
-        134 => "86",
-        135 => "87",
-        136 => "88",
-        137 => "89",
-        138 => "8a",
-        139 => "8b",
-        140 => "8c",
-        141 => "8d",
-        142 => "8e",
-        143 => "8f",
-        144 => "90",
-        145 => "91",
-        146 => "92",
-        147 => "93",
-        148 => "94",
-        149 => "95",
-        150 => "96",
-        151 => "97",
-        152 => "98",
-        153 => "99",
-        154 => "9a",
-        155 => "9b",
-        156 => "9c",
-        157 => "9d",
-        158 => "9e",
-        159 => "9f",
-        160 => "a0",
-        161 => "a1",
-        162 => "a2",
-        163 => "a3",
-        164 => "a4",
-        165 => "a5",
-        166 => "a6",
-        167 => "a7",
-        168 => "a8",
-        169 => "a9",
-        170 => "aa",
-        171 => "ab",
-        172 => "ac",
-        173 => "ad",
-        174 => "ae",
-        175 => "af",
-        176 => "b0",
-        177 => "b1",
-        178 => "b2",
-        179 => "b3",
-        180 => "b4",
-        181 => "b5",
-        182 => "b6",
-        183 => "b7",
-        184 => "b8",
-        185 => "b9",
-        186 => "ba",
-        187 => "bb",
-        188 => "bc",
-        189 => "bd",
-        190 => "be",
-        191 => "bf",
-        192 => "c0",
-        193 => "c1",
-        194 => "c2",
-        195 => "c3",
-        196 => "c4",
-        197 => "c5",
-        198 => "c6",
-        199 => "c7",
-        200 => "c8",
-        201 => "c9",
-        202 => "ca",
-        203 => "cb",
-        204 => "cc",
-        205 => "cd",
-        206 => "ce",
-        207 => "cf",
-        208 => "d0",
-        209 => "d1",
-        210 => "d2",
-        211 => "d3",
-        212 => "d4",
-        213 => "d5",
-        214 => "d6",
-        215 => "d7",
-        216 => "d8",
-        217 => "d9",
-        218 => "da",
-        219 => "db",
-        220 => "dc",
-        221 => "dd",
-        222 => "de",
-        223 => "df",
-        224 => "e0",
-        225 => "e1",
-        226 => "e2",
-        227 => "e3",
-        228 => "e4",
-        229 => "e5",
-        230 => "e6",
-        231 => "e7",
-        232 => "e8",
-        233 => "e9",
-        234 => "ea",
-        235 => "eb",
-        236 => "ec",
-        237 => "ed",
-        238 => "ee",
-        239 => "ef",
-        240 => "f0",
-        241 => "f1",
-        242 => "f2",
-        243 => "f3",
-        244 => "f4",
-        245 => "f5",
-        246 => "f6",
-        247 => "f7",
-        248 => "f8",
-        249 => "f9",
-        250 => "fa",
-        251 => "fb",
-        252 => "fc",
-        253 => "fd",
-        254 => "fe",
-        255 => "ff",
-    }
+    &"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+        [(v as usize) << 1..=((v as usize) << 1) + 1]
 }
