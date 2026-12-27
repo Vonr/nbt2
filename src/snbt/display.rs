@@ -258,24 +258,20 @@ impl Display for SnbtDisplayer<&OwnedTag> {
             OwnedTag::IntArray(v) => {
                 if self.options.int_arrays {
                     f.write_str_alt("[I;", "[I; ")?;
-                    f.write_iter(v)?;
-                    f.write_char(']')
                 } else {
-                    BorrowedList::from(v.as_slice())
-                        .display(self.options)
-                        .fmt(f)
+                    f.write_char('[')?;
                 }
+                f.write_iter(v.iter())?;
+                f.write_char(']')
             }
             OwnedTag::LongArray(v) => {
                 if self.options.long_arrays {
                     f.write_str_alt("[L;", "[L; ")?;
-                    f.write_iter(v)?;
-                    f.write_char(']')
                 } else {
-                    BorrowedList::from(v.as_slice())
-                        .display(self.options)
-                        .fmt(f)
+                    f.write_char('[')?;
                 }
+                f.write_iter(v.iter())?;
+                f.write_char(']')
             }
         }
     }
@@ -364,11 +360,19 @@ impl Display for SnbtDisplayer<BorrowedTag<'_>> {
                         BorrowedList::IntArray(v) => {
                             let mut iter = v.iter();
                             if let Some(first) = iter.next() {
-                                f.write_str_alt("[I;", "[I; ")?;
+                                if self.options.int_arrays {
+                                    f.write_str_alt("[I;", "[I; ")?;
+                                } else {
+                                    f.write_char('[')?;
+                                }
                                 f.write_iter(first.iter())?;
                                 f.write_char(']')?;
                                 for e in iter {
-                                    f.write_str_alt(",[I;", ", [I; ")?;
+                                    if self.options.int_arrays {
+                                        f.write_str_alt(",[I;", ", [I; ")?;
+                                    } else {
+                                        f.write_str_alt(",[", ", [")?;
+                                    }
                                     f.write_iter(e.iter())?;
                                     f.write_char(']')?;
                                 }
@@ -379,11 +383,19 @@ impl Display for SnbtDisplayer<BorrowedTag<'_>> {
                         BorrowedList::LongArray(v) => {
                             let mut iter = v.iter();
                             if let Some(first) = iter.next() {
-                                f.write_str_alt("[L;", "[L; ")?;
+                                if self.options.long_arrays {
+                                    f.write_str_alt("[L;", "[L; ")?;
+                                } else {
+                                    f.write_char('[')?;
+                                }
                                 f.write_iter(first.iter())?;
                                 f.write_char(']')?;
                                 for e in iter {
-                                    f.write_str_alt(",[L;", ", [L; ")?;
+                                    if self.options.long_arrays {
+                                        f.write_str_alt(",[L;", ", [L; ")?;
+                                    } else {
+                                        f.write_str_alt(",[", ", [")?;
+                                    }
                                     f.write_iter(e.iter())?;
                                     f.write_char(']')?;
                                 }
@@ -400,20 +412,20 @@ impl Display for SnbtDisplayer<BorrowedTag<'_>> {
             BorrowedTag::IntArray(v) => {
                 if self.options.int_arrays {
                     f.write_str_alt("[I;", "[I; ")?;
-                    f.write_iter(v.iter())?;
-                    f.write_char(']')
                 } else {
-                    BorrowedList::from(v).display(self.options).fmt(f)
+                    f.write_char('[')?;
                 }
+                f.write_iter(v.iter())?;
+                f.write_char(']')
             }
             BorrowedTag::LongArray(v) => {
                 if self.options.long_arrays {
                     f.write_str_alt("[L;", "[L; ")?;
-                    f.write_iter(v.iter())?;
-                    f.write_char(']')
                 } else {
-                    BorrowedList::from(v).display(self.options).fmt(f)
+                    f.write_char('[')?;
                 }
+                f.write_iter(v.iter())?;
+                f.write_char(']')
             }
         }
     }
@@ -488,11 +500,19 @@ impl Display for SnbtDisplayer<&OwnedList> {
             OwnedList::IntArray(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.write_str_alt("[I;", "[I; ")?;
+                    if self.options.int_arrays {
+                        f.write_str_alt("[I;", "[I; ")?;
+                    } else {
+                        f.write_char('[')?;
+                    }
                     f.write_iter(first.iter())?;
                     f.write_char(']')?;
                     for e in iter {
-                        f.write_str_alt(",[I;", ", [I; ")?;
+                        if self.options.int_arrays {
+                            f.write_str_alt(",[I;", ", [I; ")?;
+                        } else {
+                            f.write_str_alt(",[", ", [")?;
+                        }
                         f.write_iter(e.iter())?;
                         f.write_char(']')?;
                     }
@@ -503,11 +523,19 @@ impl Display for SnbtDisplayer<&OwnedList> {
             OwnedList::LongArray(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.write_str_alt("[L;", "[L; ")?;
+                    if self.options.long_arrays {
+                        f.write_str_alt("[L;", "[L; ")?;
+                    } else {
+                        f.write_char('[')?;
+                    }
                     f.write_iter(first.iter())?;
                     f.write_char(']')?;
                     for e in iter {
-                        f.write_str_alt(",[L;", ", [L; ")?;
+                        if self.options.long_arrays {
+                            f.write_str_alt(",[L;", ", [L; ")?;
+                        } else {
+                            f.write_str_alt(",[", ", [")?;
+                        }
                         f.write_iter(e.iter())?;
                         f.write_char(']')?;
                     }
@@ -581,11 +609,19 @@ impl Display for SnbtDisplayer<BorrowedList<'_>> {
             BorrowedList::IntArray(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.write_str_alt("[I;", "[I; ")?;
+                    if self.options.int_arrays {
+                        f.write_str_alt("[I;", "[I; ")?;
+                    } else {
+                        f.write_char('[')?;
+                    }
                     f.write_iter(first.iter())?;
                     f.write_char(']')?;
                     for e in iter {
-                        f.write_str_alt(",[I;", ", [I; ")?;
+                        if self.options.int_arrays {
+                            f.write_str_alt(",[I;", ", [I; ")?;
+                        } else {
+                            f.write_str_alt(",[", ", [")?;
+                        }
                         f.write_iter(e.iter())?;
                         f.write_char(']')?;
                     }
@@ -596,11 +632,19 @@ impl Display for SnbtDisplayer<BorrowedList<'_>> {
             BorrowedList::LongArray(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.write_str_alt("[L;", "[L; ")?;
+                    if self.options.long_arrays {
+                        f.write_str_alt("[L;", "[L; ")?;
+                    } else {
+                        f.write_char('[')?;
+                    }
                     f.write_iter(first.iter())?;
                     f.write_char(']')?;
                     for e in iter {
-                        f.write_str_alt(",[L;", ", [L; ")?;
+                        if self.options.long_arrays {
+                            f.write_str_alt(",[L;", ", [L; ")?;
+                        } else {
+                            f.write_str_alt(",[", ", [")?;
+                        }
                         f.write_iter(e.iter())?;
                         f.write_char(']')?;
                     }
@@ -674,11 +718,19 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             CowList::IntArray(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.write_str_alt("[I;", "[I; ")?;
+                    if self.options.int_arrays {
+                        f.write_str_alt("[I;", "[I; ")?;
+                    } else {
+                        f.write_char('[')?;
+                    }
                     f.write_iter(first.iter())?;
                     f.write_char(']')?;
                     for e in iter {
-                        f.write_str_alt(",[I;", ", [I; ")?;
+                        if self.options.int_arrays {
+                            f.write_str_alt(",[I;", ", [I; ")?;
+                        } else {
+                            f.write_str_alt(",[", ", [")?;
+                        }
                         f.write_iter(e.iter())?;
                         f.write_char(']')?;
                     }
@@ -689,11 +741,19 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             CowList::LongArray(v) => {
                 let mut iter = v.iter();
                 if let Some(first) = iter.next() {
-                    f.write_str_alt("[L;", "[L; ")?;
+                    if self.options.long_arrays {
+                        f.write_str_alt("[L;", "[L; ")?;
+                    } else {
+                        f.write_char('[')?;
+                    }
                     f.write_iter(first.iter())?;
                     f.write_char(']')?;
                     for e in iter {
-                        f.write_str_alt(",[L;", ", [L; ")?;
+                        if self.options.long_arrays {
+                            f.write_str_alt(",[L;", ", [L; ")?;
+                        } else {
+                            f.write_str_alt(",[", ", [")?;
+                        }
                         f.write_iter(e.iter())?;
                         f.write_char(']')?;
                     }
