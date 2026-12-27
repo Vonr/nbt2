@@ -1,11 +1,8 @@
 //! Encoding NBT tags into SNBT.
 
-use std::{
-    borrow::Cow,
-    fmt::{Display, Formatter, Write},
-};
+use std::fmt::{Display, Formatter, Write};
 
-use java_string::{JavaStr, JavaString};
+use java_string::JavaStr;
 
 use crate::{
     BorrowedTag, OwnedTag,
@@ -38,8 +35,6 @@ trait WriteExt: Sized {
     fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result;
 
     fn write_comma(self) -> std::fmt::Result;
-
-    fn write_cont(self, value: impl Display) -> std::fmt::Result;
 
     fn write_iter<E: Display>(self, value: impl IntoIterator<Item = E>) -> std::fmt::Result;
 
@@ -75,17 +70,13 @@ impl WriteExt for &mut Formatter<'_> {
         }
     }
 
-    fn write_cont(self, value: impl Display) -> std::fmt::Result {
-        self.write_comma()?;
-        value.fmt(self)
-    }
-
     fn write_iter<E: Display>(self, value: impl IntoIterator<Item = E>) -> std::fmt::Result {
         let mut iter = value.into_iter();
         if let Some(first) = iter.next() {
             first.fmt(self)?;
             for e in iter {
-                self.write_cont(e)?;
+                self.write_comma()?;
+                e.fmt(self)?;
             }
         }
 
@@ -233,9 +224,7 @@ impl WriteExt for &mut Formatter<'_> {
                         self.write_str(u8_to_hex(bytes[3]))?;
                         s = &s[4..];
                     }
-                    _ => {
-                        self.write_char(c.as_char().unwrap())?;
-                    }
+                    _ => unreachable!(),
                 }
             }
 
@@ -292,7 +281,7 @@ impl Display for SnbtDisplayer<&OwnedTag> {
     }
 }
 
-impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
+impl Display for SnbtDisplayer<BorrowedTag<'_>> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self.data {
             BorrowedTag::End => Ok(()),
@@ -314,83 +303,46 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                 } else {
                     f.write_char('[')?;
 
-                    if let BorrowedList::Compound(compounds) = v {
-                        let fmt =
-                            |f: &mut std::fmt::Formatter<'_>,
-                             e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| {
-                                if e.len() == 1 && e[0].0.is_empty() {
-                                    e[0].1.display(self.options).fmt(f)
-                                } else {
-                                    BorrowedTag::Compound(e).display(self.options).fmt(f)
-                                }
-                            };
-
-                        let mut iter = compounds.iter();
-                        if let Some(first) = iter.next() {
-                            fmt(f, first)?;
-                            for e in iter {
-                                f.write_comma()?;
-                                fmt(f, e)?;
-                            }
-                        }
-
-                        f.write_char(']')?;
-
-                        return Ok(());
-                    }
-
-                    fn fmt<T>(
-                        f: &mut Formatter<'_>,
-                        v: impl Iterator<Item = T>,
-                        options: SnbtEncodeOptions,
-                    ) -> std::fmt::Result
-                    where
-                        OwnedTag: From<T>,
-                    {
-                        let mut iter = v.into_iter();
-                        OwnedTag::from(iter.next().unwrap())
-                            .display(options)
-                            .fmt(f)?;
-                        for e in iter {
-                            fn inner(
-                                f: &mut Formatter<'_>,
-                                v: SnbtDisplayer<&'_ OwnedTag>,
-                            ) -> std::fmt::Result {
-                                f.write_cont(v)
-                            }
-
-                            inner(f, OwnedTag::from(e).display(options))?;
-                        }
-
-                        Ok(())
-                    }
-
                     match v {
                         BorrowedList::End(_) => Ok(()),
-                        BorrowedList::Byte(v) => fmt(f, v.iter().copied(), self.options),
-                        BorrowedList::Short(v) => fmt(f, v.iter().copied(), self.options),
-                        BorrowedList::Int(v) => fmt(f, v.iter().copied(), self.options),
-                        BorrowedList::Long(v) => fmt(f, v.iter().copied(), self.options),
-                        BorrowedList::Float(v) => fmt(f, v.iter().copied(), self.options),
-                        BorrowedList::Double(v) => fmt(f, v.iter().copied(), self.options),
+                        BorrowedList::Byte(v) => {
+                            f.write_iter(v.iter().copied().map(Integral::Byte))
+                        }
+                        BorrowedList::Short(v) => {
+                            f.write_iter(v.iter().copied().map(Integral::Short))
+                        }
+                        BorrowedList::Int(v) => f.write_iter(v.iter().copied().map(Integral::Int)),
+                        BorrowedList::Long(v) => {
+                            f.write_iter(v.iter().copied().map(Integral::Long))
+                        }
+                        BorrowedList::Float(v) => {
+                            f.write_iter(v.iter().copied().map(Float::Single))
+                        }
+                        BorrowedList::Double(v) => {
+                            f.write_iter(v.iter().copied().map(Float::Double))
+                        }
                         BorrowedList::ByteArray(v) => {
                             let mut iter = v.iter();
-                            f.write_str_alt("[B;", "[B; ")?;
-                            f.write_iter(iter.next().unwrap().iter())?;
-                            f.write_char(']')?;
-                            for e in iter {
-                                f.write_str_alt(",[B;", ", [B; ")?;
-                                f.write_iter(e.iter())?;
+                            if let Some(first) = iter.next() {
+                                f.write_str_alt("[B;", "[B; ")?;
+                                f.write_iter(first.iter())?;
                                 f.write_char(']')?;
+                                for e in iter {
+                                    f.write_str_alt(",[B;", ", [B; ")?;
+                                    f.write_iter(e.iter())?;
+                                    f.write_char(']')?;
+                                }
                             }
                             Ok(())
                         }
                         BorrowedList::String(v) => {
                             let mut iter = v.iter();
-                            f.write_snbt_str(self.options, iter.next().unwrap())?;
-                            for e in iter {
-                                f.write_comma()?;
-                                f.write_snbt_str(self.options, e)?;
+                            if let Some(first) = iter.next() {
+                                f.write_snbt_str(self.options, first)?;
+                                for e in iter {
+                                    f.write_comma()?;
+                                    f.write_snbt_str(self.options, e)?;
+                                }
                             }
                             Ok(())
                         }
@@ -398,52 +350,43 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                             f.write_iter(v.iter().map(|v| v.display(self.options)))
                         }
                         BorrowedList::Compound(v) => {
-                            f.write_char('[')?;
-
-                            let fmt =
-                                |f: &mut Formatter<'_>, e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| {
-                                    match e.len() {
-                                        0 => f.write_str("{}"),
-                                        1 if self.options.heterogeneous_lists
-                                            && e[0].0.is_empty() =>
-                                        {
-                                            e[0].1.display(self.options).fmt(f)
-                                        }
-                                        _ => f.write_compound(e, self.options, true),
-                                    }
-                                };
-
                             let mut iter = v.iter();
-                            fmt(f, iter.next().unwrap())?;
-                            for e in iter {
-                                f.write_comma()?;
-                                fmt(f, e)?;
+                            if let Some(first) = iter.next() {
+                                f.write_compound(first.iter(), self.options, true)?;
+                                for e in iter {
+                                    f.write_comma()?;
+                                    f.write_compound(e.iter(), self.options, true)?;
+                                }
                             }
 
-                            f.write_char(']')
+                            Ok(())
                         }
                         BorrowedList::IntArray(v) => {
                             let mut iter = v.iter();
-                            f.write_str_alt("[I;", "[I; ")?;
-                            f.write_iter(iter.next().unwrap().iter())?;
-                            f.write_char(']')?;
-                            for e in iter {
-                                f.write_str_alt(",[I;", ", [I; ")?;
-                                f.write_iter(e.iter())?;
+                            if let Some(first) = iter.next() {
+                                f.write_str_alt("[I;", "[I; ")?;
+                                f.write_iter(first.iter())?;
                                 f.write_char(']')?;
+                                for e in iter {
+                                    f.write_str_alt(",[I;", ", [I; ")?;
+                                    f.write_iter(e.iter())?;
+                                    f.write_char(']')?;
+                                }
                             }
 
                             Ok(())
                         }
                         BorrowedList::LongArray(v) => {
                             let mut iter = v.iter();
-                            f.write_str_alt("[L;", "[L; ")?;
-                            f.write_iter(iter.next().unwrap().iter())?;
-                            f.write_char(']')?;
-                            for e in iter {
-                                f.write_str_alt(",[L;", ", [L; ")?;
-                                f.write_iter(e.iter())?;
+                            if let Some(first) = iter.next() {
+                                f.write_str_alt("[L;", "[L; ")?;
+                                f.write_iter(first.iter())?;
                                 f.write_char(']')?;
+                                for e in iter {
+                                    f.write_str_alt(",[L;", ", [L; ")?;
+                                    f.write_iter(e.iter())?;
+                                    f.write_char(']')?;
+                                }
                             }
 
                             Ok(())
@@ -504,13 +447,15 @@ impl Display for SnbtDisplayer<&OwnedList> {
             OwnedList::Double(v) => f.write_iter(v.iter().copied().map(Float::Double)),
             OwnedList::ByteArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[B;", "[B; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[B;", ", [B; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[B;", "[B; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[B;", ", [B; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
@@ -527,55 +472,45 @@ impl Display for SnbtDisplayer<&OwnedList> {
 
                 Ok(())
             }
-            OwnedList::List(v) => {
-                let mut iter = v.iter();
-                iter.next().unwrap().display(self.options).fmt(f)?;
-                for e in iter {
-                    f.write_cont(e.display(self.options))?;
-                }
-
-                Ok(())
-            }
+            OwnedList::List(v) => f.write_iter(v.iter().map(|v| v.display(self.options))),
             OwnedList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &[(JavaString, OwnedTag)]| match e.len() {
-                    0 => f.write_str("{}"),
-                    1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
-                        e[0].1.display(self.options).fmt(f)
-                    }
-                    _ => f.write_compound(e, self.options, true),
-                };
-
                 let mut iter = v.iter();
-                fmt(f, iter.next().unwrap())?;
-                for e in iter {
-                    f.write_comma()?;
-                    fmt(f, e)?;
+                if let Some(first) = iter.next() {
+                    f.write_compound(first, self.options, true)?;
+                    for e in iter {
+                        f.write_comma()?;
+                        f.write_compound(e, self.options, true)?;
+                    }
                 }
 
                 Ok(())
             }
             OwnedList::IntArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[I;", "[I; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[I;", ", [I; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[I;", "[I; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[I;", ", [I; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
             }
             OwnedList::LongArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[L;", "[L; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[L;", ", [L; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[L;", "[L; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[L;", ", [L; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
@@ -586,7 +521,7 @@ impl Display for SnbtDisplayer<&OwnedList> {
     }
 }
 
-impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
+impl Display for SnbtDisplayer<BorrowedList<'_>> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.data.is_empty() {
             f.write_str("[]")?;
@@ -605,13 +540,15 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
             BorrowedList::Double(v) => f.write_iter(v.iter().copied().map(Float::Double)),
             BorrowedList::ByteArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[B;", "[B; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[B;", ", [B; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[B;", "[B; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[B;", ", [B; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
@@ -628,57 +565,45 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
 
                 Ok(())
             }
-            BorrowedList::List(v) => {
-                let mut iter = v.iter();
-                iter.next().unwrap().display(self.options).fmt(f)?;
-                for e in iter {
-                    f.write_cont(e.display(self.options))?;
-                }
-
-                Ok(())
-            }
+            BorrowedList::List(v) => f.write_iter(v.iter().map(|v| v.display(self.options))),
             BorrowedList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| match e
-                    .len()
-                {
-                    0 => f.write_str("{}"),
-                    1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
-                        e[0].1.display(self.options).fmt(f)
-                    }
-                    _ => f.write_compound(e, self.options, true),
-                };
-
                 let mut iter = v.iter();
-                fmt(f, iter.next().unwrap())?;
-                for e in iter {
-                    f.write_comma()?;
-                    fmt(f, e)?;
+                if let Some(first) = iter.next() {
+                    f.write_compound(first.iter(), self.options, true)?;
+                    for e in iter {
+                        f.write_comma()?;
+                        f.write_compound(e.iter(), self.options, true)?;
+                    }
                 }
 
                 Ok(())
             }
             BorrowedList::IntArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[I;", "[I; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[I;", ", [I; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[I;", "[I; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[I;", ", [I; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
             }
             BorrowedList::LongArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[L;", "[L; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[L;", ", [L; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[L;", "[L; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[L;", ", [L; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
@@ -708,13 +633,15 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
             CowList::Double(v) => f.write_iter(v.iter().copied().map(Float::Double)),
             CowList::ByteArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[B;", "[B; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[B;", ", [B; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[B;", "[B; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[B;", ", [B; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
@@ -731,57 +658,45 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
 
                 Ok(())
             }
-            CowList::List(v) => {
-                let mut iter = v.iter();
-                iter.next().unwrap().display(self.options).fmt(f)?;
-                for e in iter {
-                    f.write_cont(e.display(self.options))?;
-                }
-
-                Ok(())
-            }
+            CowList::List(v) => f.write_iter(v.iter().map(|v| v.display(self.options))),
             CowList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| match e
-                    .len()
-                {
-                    0 => f.write_str("{{}}"),
-                    1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
-                        e[0].1.display(self.options).fmt(f)
-                    }
-                    _ => f.write_compound(e, self.options, true),
-                };
-
                 let mut iter = v.iter();
-                fmt(f, iter.next().unwrap())?;
-                for e in iter {
-                    f.write_comma()?;
-                    fmt(f, e)?;
+                if let Some(first) = iter.next() {
+                    f.write_compound(first.iter(), self.options, true)?;
+                    for e in iter {
+                        f.write_comma()?;
+                        f.write_compound(e.iter(), self.options, true)?;
+                    }
                 }
 
                 Ok(())
             }
             CowList::IntArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[I;", "[I; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[I;", ", [I; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[I;", "[I; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[I;", ", [I; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
             }
             CowList::LongArray(v) => {
                 let mut iter = v.iter();
-                f.write_str_alt("[L;", "[L; ")?;
-                f.write_iter(iter.next().unwrap().iter())?;
-                f.write_char(']')?;
-                for e in iter {
-                    f.write_str_alt(",[L;", ", [L; ")?;
-                    f.write_iter(e.iter())?;
+                if let Some(first) = iter.next() {
+                    f.write_str_alt("[L;", "[L; ")?;
+                    f.write_iter(first.iter())?;
                     f.write_char(']')?;
+                    for e in iter {
+                        f.write_str_alt(",[L;", ", [L; ")?;
+                        f.write_iter(e.iter())?;
+                        f.write_char(']')?;
+                    }
                 }
 
                 Ok(())
