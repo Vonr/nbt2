@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use java_string::JavaStr;
 use winnow::{
     combinator::{opt, trace},
     error::ContextError,
@@ -42,7 +43,7 @@ use crate::{
 #[must_use]
 pub fn compound_parser<'s>(
     options: SnbtDecodeOptions,
-) -> impl Parser<&'s str, Vec<(Cow<'s, str>, OwnedTag)>, ContextError> {
+) -> impl Parser<&'s str, Vec<(Cow<'s, JavaStr>, OwnedTag)>, ContextError> {
     trace("compound", move |input: &mut &'s str| {
         '{'.parse_next(input)?;
 
@@ -53,7 +54,7 @@ pub fn compound_parser<'s>(
                 ws.parse_next(input)?;
 
                 let key = string_parser(options)
-                    .verify(|s: &Cow<'_, str>| !s.is_empty())
+                    .verify(|s: &Cow<'_, JavaStr>| !s.is_empty())
                     .parse_next(input)?;
 
                 ws.parse_next(input)?;

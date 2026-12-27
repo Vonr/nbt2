@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use java_string::{JavaCodePoint, JavaStr, JavaString};
 use winnow::{
     LocatingSlice, Result,
     combinator::{delimited, dispatch, fail, peek, repeat, trace},
@@ -36,13 +37,16 @@ use crate::snbt::SnbtDecodeOptions;
 #[must_use]
 pub fn string_parser<'s>(
     options: SnbtDecodeOptions,
-) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
+) -> impl Parser<&'s str, Cow<'s, JavaStr>, ContextError> {
     trace(
         "string",
         dispatch!(peek(any);
             '"' => quoted_string_parser(options),
             '\'' if options.single_quotes => quoted_string_parser(options),
-            _ => unquoted_string_parser(options),
+            _ => unquoted_string_parser(options).map(|s| match s {
+                Cow::Borrowed(s) => Cow::Borrowed(JavaStr::from_str(s)),
+                Cow::Owned(s) => Cow::Owned(JavaString::from(s)),
+            }),
         ),
     )
 }
@@ -69,7 +73,7 @@ pub fn string_parser<'s>(
 #[must_use]
 pub fn quoted_string_parser<'s>(
     options: SnbtDecodeOptions,
-) -> impl Parser<&'s str, Cow<'s, str>, ContextError> {
+) -> impl Parser<&'s str, Cow<'s, JavaStr>, ContextError> {
     trace("quoted string", move |input: &mut &'s str| {
         let quote = one_of(('"', '\''))
             .context(StrContext::Expected(StrContextValue::Description(
@@ -78,7 +82,7 @@ pub fn quoted_string_parser<'s>(
             .parse_next(input)? as u8;
 
         let initial = *input;
-        let mut s = String::new();
+        let mut s = JavaString::new();
         loop {
             let Some(end) = memchr::memchr2(b'\\', quote, input.as_bytes()) else {
                 return fail.parse_next(input);
@@ -97,10 +101,12 @@ pub fn quoted_string_parser<'s>(
                 }
 
                 s.push_str(sub);
-                s.push(escaped);
+                s.push_java(escaped);
             } else if found == quote {
                 return Ok(match s.is_empty() {
-                    true => Cow::Borrowed(&initial[..initial.len() - input.len() - 1]),
+                    true => Cow::Borrowed(JavaStr::from_str(
+                        &initial[..initial.len() - input.len() - 1],
+                    )),
                     false => s.into(),
                 });
             }
@@ -143,7 +149,7 @@ pub fn unquoted_string_parser<'s>(
 
 fn escape_sequence_parser<'s>(
     options: SnbtDecodeOptions,
-) -> impl Parser<&'s str, char, ContextError> {
+) -> impl Parser<&'s str, JavaCodePoint, ContextError> {
     trace("escape sequence", move |input: &mut &'s str| {
         if !options.escape_sequences {
             fail.parse_next(input)?;
@@ -156,15 +162,15 @@ fn escape_sequence_parser<'s>(
             e.push(StrContext::Expected("escape sequence".into()));
             e
         })? {
-            '\\' => Ok('\\'),
-            '\'' => Ok('\''),
-            '"' => Ok('"'),
-            'b' if extended => Ok('\x08'),
-            'f' if extended => Ok('\x0C'),
-            'n' if extended => Ok('\n'),
-            'r' if extended => Ok('\r'),
-            's' if extended => Ok(' '),
-            't' if extended => Ok('\t'),
+            '\\' => Ok(JavaCodePoint::from_char('\\')),
+            '\'' => Ok(JavaCodePoint::from_char('\'')),
+            '"' => Ok(JavaCodePoint::from_char('"')),
+            'b' if extended => Ok(JavaCodePoint::from_char('\x08')),
+            'f' if extended => Ok(JavaCodePoint::from_char('\x0C')),
+            'n' if extended => Ok(JavaCodePoint::from_char('\n')),
+            'r' if extended => Ok(JavaCodePoint::from_char('\r')),
+            's' if extended => Ok(JavaCodePoint::from_char(' ')),
+            't' if extended => Ok(JavaCodePoint::from_char('\t')),
             'x' if extended => hex_as_char::<2>
                 .context(StrContext::Expected("exactly 2 hexadecimal digits".into()))
                 .parse_next(input),
@@ -174,18 +180,21 @@ fn escape_sequence_parser<'s>(
             'U' if extended => hex_as_char::<8>
                 .context(StrContext::Expected("exactly 8 hexadecimal digits".into()))
                 .parse_next(input),
-            'N' if extended => delimited('{', parse_unicode_name, '}').parse_next(input),
+            'N' if extended => {
+                delimited('{', parse_unicode_name.map(JavaCodePoint::from_char), '}')
+                    .parse_next(input)
+            }
             _ => Err(ParserError::from_input(input)),
         }
     })
 }
 
-fn hex_as_char<const LEN: usize>(input: &mut &str) -> winnow::Result<char> {
+fn hex_as_char<const LEN: usize>(input: &mut &str) -> winnow::Result<JavaCodePoint> {
     assert!(LEN <= 8);
 
     repeat(LEN, any.verify(char::is_ascii_hexdigit))
         .fold(|| 0u32, |acc, x: char| (acc << 4) + x.to_digit(16).unwrap())
-        .verify_map(char::from_u32)
+        .verify_map(JavaCodePoint::from_u32)
         .parse_next(input)
 }
 
@@ -205,6 +214,7 @@ pub(crate) fn char_may_start_unquoted(c: u8) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use java_string::JavaCodePoint;
     use winnow::Parser;
 
     use crate::snbt::{SnbtDecodeOptions, parsers::strings::escape_sequence_parser};
@@ -213,10 +223,21 @@ mod tests {
     fn test_escapes() {
         let mut parser = escape_sequence_parser(SnbtDecodeOptions::JAVA_1_21_5);
 
-        assert_eq!(parser.parse("x0A"), Ok('\n'));
-        assert_eq!(parser.parse("u2603"), Ok('☃'));
-        assert_eq!(parser.parse("U00002603"), Ok('☃'));
-        assert_eq!(parser.parse("N{Snowman}"), Ok('☃'));
+        assert_eq!(parser.parse("x0A"), Ok(JavaCodePoint::from_char('\n')));
+        assert_eq!(parser.parse("u2603"), Ok(JavaCodePoint::from_char('☃')));
+        assert_eq!(parser.parse("U00002603"), Ok(JavaCodePoint::from_char('☃')));
+        assert_eq!(
+            parser.parse("N{Snowman}"),
+            Ok(JavaCodePoint::from_char('☃'))
+        );
+        assert_eq!(
+            parser.parse("udbf4"),
+            Ok(JavaCodePoint::from_u32(0xdbf4).unwrap())
+        );
+        assert_eq!(
+            parser.parse("U0000dbf4"),
+            Ok(JavaCodePoint::from_u32(0xdbf4).unwrap())
+        );
 
         assert!(parser.parse("x000A").is_err());
         assert!(parser.parse("u0A").is_err());

@@ -5,7 +5,7 @@ use std::{
     fmt::{Display, Formatter, Write},
 };
 
-use compact_str::CompactString;
+use java_string::{JavaStr, JavaString};
 
 use crate::{
     BorrowedTag, OwnedTag,
@@ -50,13 +50,14 @@ trait WriteExt: Sized {
         in_list: bool,
     ) -> std::fmt::Result
     where
-        K: AsRef<str> + 'a,
+        K: AsRef<JavaStr> + 'a,
         &'a V: SnbtDisplayable + 'a,
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
         SnbtDisplayer<<&'a V as SnbtDisplayable>::Output>: std::fmt::Display;
 
-    fn write_snbt_str(self, options: SnbtEncodeOptions, s: &str) -> Result<(), std::fmt::Error>;
+    fn write_snbt_str(self, options: SnbtEncodeOptions, s: &JavaStr)
+    -> Result<(), std::fmt::Error>;
 }
 
 impl WriteExt for &mut Formatter<'_> {
@@ -98,7 +99,7 @@ impl WriteExt for &mut Formatter<'_> {
         in_list: bool,
     ) -> std::fmt::Result
     where
-        K: AsRef<str> + 'a,
+        K: AsRef<JavaStr> + 'a,
         &'a V: SnbtDisplayable + 'a,
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
@@ -119,7 +120,7 @@ impl WriteExt for &mut Formatter<'_> {
             Some((k, v)) => {
                 self.write_char('{')?;
 
-                let inner = |f: &mut Formatter<'_>, k: &'a str, v: &'a V| -> std::fmt::Result {
+                let inner = |f: &mut Formatter<'_>, k: &'a JavaStr, v: &'a V| -> std::fmt::Result {
                     f.write_snbt_str(options, k)?;
                     match f.alternate() {
                         true => f.write_str(": "),
@@ -145,7 +146,7 @@ impl WriteExt for &mut Formatter<'_> {
     fn write_snbt_str(
         self,
         options: SnbtEncodeOptions,
-        mut s: &str,
+        mut s: &JavaStr,
     ) -> Result<(), std::fmt::Error> {
         if s.is_empty() {
             self.write_str("\"\"")?;
@@ -188,7 +189,7 @@ impl WriteExt for &mut Formatter<'_> {
                     1 => {
                         if escape && (c == '\\' || quote_char.is_some_and(|q| q == c)) {
                             self.write_char('\\')?;
-                            self.write_char(c)?;
+                            self.write_char(c.as_char().unwrap())?;
                             s = &s[1..];
                         } else if !extended_escape || (' '..='~').contains(&c) {
                             let len = 1 + s.as_bytes()[1..]
@@ -199,24 +200,25 @@ impl WriteExt for &mut Formatter<'_> {
                                         && (!extended_escape || (b' '..=b'~').contains(&c))
                                 })
                                 .count();
-                            self.write_str(&s[..len])?;
+                            self.write_str(s[..len].as_str().unwrap())?;
                             s = &s[len..];
                         } else {
                             self.write_str("\\x")?;
-                            self.write_str(u8_to_hex(c as u8))?;
+                            let bytes = u32::to_be_bytes(c.as_u32());
+                            self.write_str(u8_to_hex(bytes[3]))?;
                             s = &s[1..];
                         }
                     }
                     2 if extended_escape => {
                         self.write_str("\\u")?;
-                        let bytes = u16::to_be_bytes(c as u16);
-                        self.write_str(u8_to_hex(bytes[0]))?;
-                        self.write_str(u8_to_hex(bytes[1]))?;
+                        let bytes = u32::to_be_bytes(c.as_u32());
+                        self.write_str(u8_to_hex(bytes[2]))?;
+                        self.write_str(u8_to_hex(bytes[3]))?;
                         s = &s[2..];
                     }
                     3 if extended_escape => {
                         self.write_str("\\U00")?;
-                        let bytes = u32::to_be_bytes(c as u32);
+                        let bytes = u32::to_be_bytes(c.as_u32());
                         self.write_str(u8_to_hex(bytes[1]))?;
                         self.write_str(u8_to_hex(bytes[2]))?;
                         self.write_str(u8_to_hex(bytes[3]))?;
@@ -224,7 +226,7 @@ impl WriteExt for &mut Formatter<'_> {
                     }
                     4 if extended_escape => {
                         self.write_str("\\U")?;
-                        let bytes = u32::to_be_bytes(c as u32);
+                        let bytes = u32::to_be_bytes(c.as_u32());
                         self.write_str(u8_to_hex(bytes[0]))?;
                         self.write_str(u8_to_hex(bytes[1]))?;
                         self.write_str(u8_to_hex(bytes[2]))?;
@@ -232,7 +234,7 @@ impl WriteExt for &mut Formatter<'_> {
                         s = &s[4..];
                     }
                     _ => {
-                        self.write_char(c)?;
+                        self.write_char(c.as_char().unwrap())?;
                     }
                 }
             }
@@ -315,7 +317,7 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                     if let BorrowedList::Compound(compounds) = v {
                         let fmt =
                             |f: &mut std::fmt::Formatter<'_>,
-                             e: &'a [(Cow<'a, str>, CowTag<'a>)]| {
+                             e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| {
                                 if e.len() == 1 && e[0].0.is_empty() {
                                     e[0].1.display(self.options).fmt(f)
                                 } else {
@@ -399,14 +401,16 @@ impl<'a> Display for SnbtDisplayer<BorrowedTag<'a>> {
                             f.write_char('[')?;
 
                             let fmt =
-                                |f: &mut Formatter<'_>, e: &'a [(Cow<'a, str>, CowTag<'a>)]| match e
-                                    .len()
-                                {
-                                    0 => f.write_str("{}"),
-                                    1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
-                                        e[0].1.display(self.options).fmt(f)
+                                |f: &mut Formatter<'_>, e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| {
+                                    match e.len() {
+                                        0 => f.write_str("{}"),
+                                        1 if self.options.heterogeneous_lists
+                                            && e[0].0.is_empty() =>
+                                        {
+                                            e[0].1.display(self.options).fmt(f)
+                                        }
+                                        _ => f.write_compound(e, self.options, true),
                                     }
-                                    _ => f.write_compound(e, self.options, true),
                                 };
 
                             let mut iter = v.iter();
@@ -533,7 +537,7 @@ impl Display for SnbtDisplayer<&OwnedList> {
                 Ok(())
             }
             OwnedList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &[(CompactString, OwnedTag)]| match e.len() {
+                let fmt = |f: &mut Formatter<'_>, e: &[(JavaString, OwnedTag)]| match e.len() {
                     0 => f.write_str("{}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
                         e[0].1.display(self.options).fmt(f)
@@ -634,7 +638,8 @@ impl<'a> Display for SnbtDisplayer<BorrowedList<'a>> {
                 Ok(())
             }
             BorrowedList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, str>, CowTag<'a>)]| match e.len()
+                let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| match e
+                    .len()
                 {
                     0 => f.write_str("{}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {
@@ -736,7 +741,8 @@ impl<'a> Display for SnbtDisplayer<&'a CowList<'a>> {
                 Ok(())
             }
             CowList::Compound(v) => {
-                let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, str>, CowTag<'a>)]| match e.len()
+                let fmt = |f: &mut Formatter<'_>, e: &'a [(Cow<'a, JavaStr>, CowTag<'a>)]| match e
+                    .len()
                 {
                     0 => f.write_str("{{}}"),
                     1 if self.options.heterogeneous_lists && e[0].0.is_empty() => {

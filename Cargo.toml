@@ -11,14 +11,13 @@ keywords = ["nbt", "snbt", "minecraft"]
 [dependencies]
 arbitrary = { version = "1", features = ["derive"], optional = true }
 bytemuck = "1"
-compact_str = "0.10"
 fast-float2 = "0.2"
-memchr = "2.8.4"
-ruff_unicode_names2 = "0.0.24"
-simd_cesu8 = "1"
+java_string = "0.1"
+memchr = "2"
+ruff_unicode_names2 = "0.0.25"
 winnow = "1"
 
 [features]
 default = []
 debug = ["winnow/debug"]
-arbitrary = ["dep:arbitrary", "compact_str/arbitrary"]
+arbitrary = ["dep:arbitrary"]

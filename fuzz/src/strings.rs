@@ -2,20 +2,24 @@ use honggfuzz::{
     arbitrary::{Arbitrary, Unstructured},
     fuzz,
 };
-use nbt2::prelude::*;
+use nbt2::{java_string::JavaString, prelude::*};
 
 fn main() {
     loop {
         fuzz(|data| {
             let mut u = Unstructured::new(data);
 
-            let Ok(mut s) = String::arbitrary(&mut u) else {
+            let Ok(s) = Vec::<u8>::arbitrary(&mut u) else {
                 return;
             };
 
             if s.is_empty() {
                 return;
             }
+
+            let Ok(mut s) = JavaString::from_modified_utf8(s) else {
+                return;
+            };
 
             s.insert(0, '"');
             s.push('"');

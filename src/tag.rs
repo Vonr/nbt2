@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cmp::Ordering, fmt::Display};
 
-use compact_str::CompactString;
+use java_string::{JavaStr, JavaString};
 
 use crate::{
     list::{BorrowedList, OwnedList},
@@ -129,9 +129,9 @@ pub enum OwnedTag {
     Float(f32),
     Double(f64),
     ByteArray(Vec<i8>),
-    String(String),
+    String(JavaString),
     List(OwnedList),
-    Compound(Vec<(CompactString, OwnedTag)>),
+    Compound(Vec<(JavaString, OwnedTag)>),
     IntArray(Vec<i32>),
     LongArray(Vec<i64>),
 }
@@ -168,10 +168,10 @@ impl OwnedTag {
     }
 
     #[must_use]
-    pub fn wrap(self) -> Vec<(CompactString, OwnedTag)> {
+    pub fn wrap(self) -> Vec<(JavaString, OwnedTag)> {
         match self {
             Self::Compound(compound) => compound,
-            _ => vec![(CompactString::default(), self)],
+            _ => vec![(JavaString::new(), self)],
         }
     }
 
@@ -419,9 +419,9 @@ pub enum BorrowedTag<'a> {
     Float(f32),
     Double(f64),
     ByteArray(&'a [i8]),
-    String(&'a str),
+    String(&'a JavaStr),
     List(BorrowedList<'a>),
-    Compound(&'a [(Cow<'a, str>, CowTag<'a>)]),
+    Compound(&'a [(Cow<'a, JavaStr>, CowTag<'a>)]),
     IntArray(&'a [i32]),
     LongArray(&'a [i64]),
 }
@@ -480,11 +480,11 @@ impl BorrowedTag<'_> {
             Self::Float(v) => OwnedTag::Float(*v),
             Self::Double(v) => OwnedTag::Double(*v),
             Self::ByteArray(v) => OwnedTag::ByteArray(v.to_vec()),
-            Self::String(v) => OwnedTag::String(v.to_string()),
+            Self::String(v) => OwnedTag::String((*v).into()),
             Self::List(v) => OwnedTag::List(v.to_owned()),
             Self::Compound(v) => v
                 .iter()
-                .map(|(k, v)| (CompactString::new(k), v.clone().into_owned()))
+                .map(|(k, v)| (k.clone().into_owned(), v.clone().into_owned()))
                 .collect(),
             Self::IntArray(v) => OwnedTag::IntArray(v.to_vec()),
             Self::LongArray(v) => OwnedTag::LongArray(v.to_vec()),
@@ -934,14 +934,14 @@ impl_owned_froms! {
     f32 => Float,
     f64 => Double,
     Vec<i8> => ByteArray,
-    String => String,
+    JavaString => String,
     OwnedList => List,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
 }
 
-impl From<Vec<(CompactString, OwnedTag)>> for OwnedTag {
-    fn from(value: Vec<(CompactString, OwnedTag)>) -> Self {
+impl From<Vec<(JavaString, OwnedTag)>> for OwnedTag {
+    fn from(value: Vec<(JavaString, OwnedTag)>) -> Self {
         Self::Compound(value)
     }
 }
@@ -972,8 +972,8 @@ impl_borrowed_froms! {
     f32 => Float,
     f64 => Double,
     &'a [i8] => ByteArray,
-    &'a str => String,
-    &'a [(Cow<'a, str>, CowTag<'a>)] => Compound,
+    &'a JavaStr => String,
+    &'a [(Cow<'a, JavaStr>, CowTag<'a>)] => Compound,
     BorrowedList<'a> => List,
     &'a [i32] => IntArray,
     &'a [i64] => LongArray,
@@ -1132,7 +1132,7 @@ impl PartialOrd<OwnedTag> for BorrowedTag<'_> {
             (Self::Float(a), Rhs::Float(b)) => a.partial_cmp(b),
             (Self::Double(a), Rhs::Double(b)) => a.partial_cmp(b),
             (Self::ByteArray(a), Rhs::ByteArray(b)) => a.partial_cmp(&b.as_slice()),
-            (Self::String(a), Rhs::String(b)) => a.partial_cmp(&b.as_str()),
+            (Self::String(a), Rhs::String(b)) => a.partial_cmp(&b.as_java_str()),
             (Self::List(a), Rhs::List(b)) => {
                 let meta_ord = a.len().cmp(&b.len()).then(a.tag().cmp(&b.tag()));
                 if meta_ord.is_ne() {
@@ -1154,7 +1154,9 @@ impl PartialOrd<OwnedTag> for BorrowedTag<'_> {
                     }
                     (BorrowedList::String(a), OwnedList::String(b)) => {
                         Some(a.len().cmp(&b.len()).then_with(|| {
-                            a.iter().map(Cow::as_ref).cmp(b.iter().map(String::as_str))
+                            a.iter()
+                                .map(Cow::as_ref)
+                                .cmp(b.iter().map(JavaString::as_java_str))
                         }))
                     }
                     (BorrowedList::List(a), OwnedList::List(b)) => {
@@ -1178,7 +1180,7 @@ impl PartialOrd<OwnedTag> for BorrowedTag<'_> {
                             }
 
                             for (a, b) in a.iter().zip(b.iter()) {
-                                let key_ord = Ord::cmp(&*a.0, b.0.as_str());
+                                let key_ord = Ord::cmp(&*a.0, b.0.as_java_str());
                                 if !key_ord.is_eq() {
                                     return Some(key_ord);
                                 }
@@ -1214,7 +1216,7 @@ impl PartialOrd<OwnedTag> for BorrowedTag<'_> {
                 }
 
                 for (a, b) in a.iter().zip(b.iter()) {
-                    let key_ord = Ord::cmp(&*a.0, b.0.as_str());
+                    let key_ord = Ord::cmp(&*a.0, b.0.as_java_str());
                     if key_ord.is_ne() {
                         return Some(key_ord);
                     }
@@ -1272,8 +1274,8 @@ impl<'a> PartialOrd<CowTag<'a>> for BorrowedTag<'a> {
     }
 }
 
-impl FromIterator<(CompactString, OwnedTag)> for OwnedTag {
-    fn from_iter<I: IntoIterator<Item = (CompactString, OwnedTag)>>(iter: I) -> Self {
+impl FromIterator<(JavaString, OwnedTag)> for OwnedTag {
+    fn from_iter<I: IntoIterator<Item = (JavaString, OwnedTag)>>(iter: I) -> Self {
         Self::Compound(iter.into_iter().collect())
     }
 }
@@ -1353,9 +1355,8 @@ mod arbitrary_impl {
 
     use arbitrary::Arbitrary;
     use arbitrary::Unstructured;
-    use compact_str::CompactString;
+    use java_string::JavaString;
 
-    use crate::OwnedList;
     use crate::OwnedTag;
 
     thread_local! {
@@ -1384,15 +1385,31 @@ mod arbitrary_impl {
                 }
             }
 
-            fn get_compound(
-                u: &mut Unstructured,
-            ) -> arbitrary::Result<Vec<(CompactString, OwnedTag)>> {
+            fn get_java_string(u: &mut Unstructured) -> arbitrary::Result<JavaString> {
                 loop {
-                    let v: Vec<(CompactString, OwnedTag)> = Arbitrary::arbitrary(u)?;
-                    if v.iter().all(|(k, _)| !k.is_empty()) {
-                        return Ok(v);
+                    let v = Arbitrary::arbitrary(u)?;
+                    if let Ok(s) = JavaString::from_modified_utf8(v) {
+                        return Ok(s);
                     }
                 }
+            }
+
+            fn get_compound(
+                u: &mut Unstructured,
+            ) -> arbitrary::Result<Vec<(JavaString, OwnedTag)>> {
+                let mut compound = Vec::new();
+
+                for _ in 0..u.arbitrary_len::<(String, OwnedTag)>()? {
+                    let k = get_java_string(u)?;
+                    if k.is_empty() {
+                        continue;
+                    }
+
+                    let v = OwnedTag::arbitrary(u)?;
+                    compound.push((k, v));
+                }
+
+                Ok(compound)
             }
 
             arbitrary::details::with_recursive_count(u, &RECURSIVE_COUNT, |u| {
@@ -1405,7 +1422,7 @@ mod arbitrary_impl {
                         4u64 => OwnedTag::Float(get_f32(u)?),
                         5u64 => OwnedTag::Double(get_f64(u)?),
                         6u64 => OwnedTag::ByteArray(Arbitrary::arbitrary(u)?),
-                        7u64 => OwnedTag::String(Arbitrary::arbitrary(u)?),
+                        7u64 => OwnedTag::String(get_java_string(u)?),
                         8u64 => OwnedTag::List(Arbitrary::arbitrary(u)?),
                         9u64 => OwnedTag::Compound(get_compound(u)?),
                         10u64 => OwnedTag::IntArray(Arbitrary::arbitrary(u)?),
@@ -1415,46 +1432,11 @@ mod arbitrary_impl {
                 )
             })
         }
-
-        fn size_hint(depth: usize) -> (usize, ::core::option::Option<usize>) {
-            Self::try_size_hint(depth).unwrap_or_default()
-        }
-
-        #[inline]
-        fn try_size_hint(
-            depth: usize,
-        ) -> Result<(usize, Option<usize>), arbitrary::MaxRecursionReached> {
-            use arbitrary::Arbitrary;
-            use arbitrary::size_hint::*;
-
-            Ok(and(
-                <u32 as Arbitrary>::size_hint(depth),
-                try_recursion_guard(depth, |depth| {
-                    Ok(or_all(&[
-                        Ok(and_all(&[]))?,
-                        Ok(and_all(&[<i8 as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<i16 as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<i32 as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<i64 as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<f32 as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<f64 as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<i8> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<String as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<OwnedList as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[
-                            <Vec<(CompactString, OwnedTag)> as Arbitrary>::try_size_hint(depth)?,
-                        ]))?,
-                        Ok(and_all(&[<Vec<i32> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<i64> as Arbitrary>::try_size_hint(depth)?]))?,
-                    ]))
-                })?,
-            ))
-        }
     }
 }
 
-// TODO: replace with better function, hopefully from simd_cesu8
-pub(crate) fn mutf8_len(s: &str) -> usize {
+// TODO: replace with better function
+pub(crate) fn mutf8_len(s: &JavaStr) -> usize {
     let mut bytes = s.as_bytes();
     let mut len = s.len();
 
@@ -1479,13 +1461,13 @@ pub(crate) fn mutf8_len(s: &str) -> usize {
     len
 }
 
-// TODO: use a future `encode_into(&mut io::Write)`
+// TODO: use a future `write_modified_utf8(&mut io::Write)`
 pub(crate) fn write_mutf8(
     w: &mut impl std::io::Write,
     options: NbtEncodeOptions,
-    v: &str,
+    v: &JavaStr,
 ) -> Result<(), std::io::Error> {
-    let encoded = simd_cesu8::mutf8::encode(v);
+    let encoded = v.to_modified_utf8();
 
     let len = u16::try_from(encoded.len())
         .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidData))?;

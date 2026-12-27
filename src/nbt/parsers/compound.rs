@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use java_string::JavaStr;
 use winnow::{
     combinator::{fail, trace},
     error::ContextError,
@@ -56,21 +57,21 @@ use crate::{
 /// let mut iter = result.into_iter();
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "byte");
+/// assert!(&*k == "byte");
 /// assert!(v == OwnedTag::Byte(10_i8));
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "int");
+/// assert!(&*k == "int");
 /// assert!(v == OwnedTag::Int(20_i32));
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "bar");
+/// assert!(&*k == "bar");
 /// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
 /// ```
 #[must_use]
 pub fn compound_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
+) -> impl Parser<&'s [u8], Vec<(Cow<'s, JavaStr>, CowTag<'s>)>, ContextError> {
     trace("compound", move |input: &mut &'s [u8]| {
         let mut contents = Vec::new();
 
@@ -195,21 +196,21 @@ pub fn compound_parser<'s>(
 /// let mut iter = result.into_iter();
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "byte");
+/// assert!(&*k == "byte");
 /// assert!(v == OwnedTag::Byte(10_i8));
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "int");
+/// assert!(&*k == "int");
 /// assert!(v == OwnedTag::Int(20_i32));
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "bar");
+/// assert!(&*k == "bar");
 /// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
 /// ```
 #[must_use]
 pub fn root_compound_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], (Cow<'s, str>, Vec<(Cow<'s, str>, CowTag<'s>)>), ContextError> {
+) -> impl Parser<&'s [u8], (Cow<'s, JavaStr>, Vec<(Cow<'s, JavaStr>, CowTag<'s>)>), ContextError> {
     trace("root compound", move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         let key = string_parser(options).parse_next(input)?;
@@ -254,21 +255,21 @@ pub fn root_compound_parser<'s>(
 /// let mut iter = result.into_iter();
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "byte");
+/// assert!(&*k == "byte");
 /// assert!(v == OwnedTag::Byte(10_i8));
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "int");
+/// assert!(&*k == "int");
 /// assert!(v == OwnedTag::Int(20_i32));
 ///
 /// let (k, v) = iter.next().unwrap();
-/// assert!(k == "bar");
+/// assert!(&*k == "bar");
 /// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
 /// ```
 #[must_use]
 pub fn unnamed_compound_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], Vec<(Cow<'s, str>, CowTag<'s>)>, ContextError> {
+) -> impl Parser<&'s [u8], Vec<(Cow<'s, JavaStr>, CowTag<'s>)>, ContextError> {
     trace("unnamed compound", move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         compound_parser(options).parse_next(input)

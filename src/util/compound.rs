@@ -1,5 +1,7 @@
 //! Utilities for manipulating Compound tags.
 
+use std::ops::Deref;
+
 /// Removes entries with duplicate keys, keeping the last one.
 ///
 /// Returns whether any keys were removed.
@@ -39,7 +41,11 @@
 ///     );
 /// }
 /// ```
-pub fn deduplicate_compound<T>(compound: &mut Vec<(impl AsRef<str>, T)>) -> bool {
+pub fn deduplicate_compound<K, V, R>(compound: &mut Vec<(R, V)>) -> bool
+where
+    K: PartialEq<K> + ?Sized,
+    R: Deref<Target = K>,
+{
     if compound.len() <= 1 {
         return false;
     }
@@ -55,11 +61,11 @@ pub fn deduplicate_compound<T>(compound: &mut Vec<(impl AsRef<str>, T)>) -> bool
                 continue;
             }
 
-            let key = compound[idx].0.as_ref();
+            let key = &*compound[idx].0;
             let mut first = idx;
 
             for (ridx, (k, _)) in compound.iter().enumerate().take(idx) {
-                if key == k.as_ref() {
+                if key == &**k {
                     if first == idx {
                         first = ridx;
                     }
@@ -109,11 +115,11 @@ pub fn deduplicate_compound<T>(compound: &mut Vec<(impl AsRef<str>, T)>) -> bool
             continue;
         }
 
-        let key = compound[idx].0.as_ref();
+        let key = &*compound[idx].0;
         let mut first = idx;
 
         for (ridx, (k, _)) in compound.iter().enumerate().take(idx) {
-            if key == k.as_ref() {
+            if key == &**k {
                 to_remove[ridx] = true;
                 if first == idx {
                     first = ridx;

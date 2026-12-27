@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cmp::Ordering};
 
-use compact_str::CompactString;
+use java_string::{JavaStr, JavaString};
 
 use crate::{
     BorrowedTag, OwnedTag, TagType,
@@ -43,9 +43,9 @@ pub enum OwnedList {
     Float(Vec<f32>),
     Double(Vec<f64>),
     ByteArray(Vec<Vec<i8>>),
-    String(Vec<String>),
+    String(Vec<JavaString>),
     List(Vec<OwnedList>),
-    Compound(Vec<Vec<(CompactString, OwnedTag)>>),
+    Compound(Vec<Vec<(JavaString, OwnedTag)>>),
     IntArray(Vec<Vec<i32>>),
     LongArray(Vec<Vec<i64>>),
 }
@@ -129,7 +129,7 @@ impl OwnedList {
     ///     &[("".into(), OwnedTag::Byte(3))],
     /// ]);
     /// ```
-    pub fn into_heterogeneous(self) -> Vec<Vec<(CompactString, OwnedTag)>> {
+    pub fn into_heterogeneous(self) -> Vec<Vec<(JavaString, OwnedTag)>> {
         match_all!(self, |v| v
             .into_iter()
             .map(Into::into)
@@ -267,7 +267,7 @@ impl OwnedList {
                 }
                 Self::String(v) => {
                     for e in v {
-                        write_mutf8(w, options, e.as_str())?;
+                        write_mutf8(w, options, e.as_java_str())?;
                     }
                 }
                 Self::List(v) => {
@@ -390,14 +390,14 @@ impl_owned_froms! {
     f32 => Float,
     f64 => Double,
     Vec<i8> => ByteArray,
-    String => String,
+    JavaString => String,
     OwnedList => List,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
 }
 
-impl From<Vec<Vec<(CompactString, OwnedTag)>>> for OwnedList {
-    fn from(value: Vec<Vec<(CompactString, OwnedTag)>>) -> Self {
+impl From<Vec<Vec<(JavaString, OwnedTag)>>> for OwnedList {
+    fn from(value: Vec<Vec<(JavaString, OwnedTag)>>) -> Self {
         Self::Compound(value)
     }
 }
@@ -413,9 +413,9 @@ pub enum BorrowedList<'a> {
     Float(&'a [f32]),
     Double(&'a [f64]),
     ByteArray(&'a [Cow<'a, [i8]>]),
-    String(&'a [Cow<'a, str>]),
+    String(&'a [Cow<'a, JavaStr>]),
     List(&'a [CowList<'a>]),
-    Compound(&'a [Cow<'a, [(Cow<'a, str>, CowTag<'a>)]>]),
+    Compound(&'a [Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]>]),
     IntArray(&'a [Cow<'a, [i32]>]),
     LongArray(&'a [Cow<'a, [i64]>]),
 }
@@ -588,13 +588,13 @@ impl<'a> BorrowedList<'a> {
             Self::Float(v) => OwnedList::Float(v.to_vec()),
             Self::Double(v) => OwnedList::Double(v.to_vec()),
             Self::ByteArray(v) => v.iter().map(|e| e.to_vec()).collect(),
-            Self::String(v) => v.iter().map(ToString::to_string).collect(),
+            Self::String(v) => v.iter().map(|s| s.clone().into_owned()).collect(),
             Self::List(v) => v.iter().map(|e| e.clone().into_owned()).collect(),
             Self::Compound(v) => v
                 .iter()
                 .map(|e| {
                     e.iter()
-                        .map(|(k, v)| (CompactString::new(k), v.clone().into_owned()))
+                        .map(|(k, v)| (k.clone().into_owned(), v.clone().into_owned()))
                         .collect::<Vec<_>>()
                 })
                 .collect(),
@@ -759,8 +759,8 @@ impl_borrowed_froms! {
     f32 => Float,
     f64 => Double,
     Cow<'a, [i8]> => ByteArray,
-    Cow<'a, str> => String,
-    Cow<'a, [(Cow<'a, str>, CowTag<'a>)]> => Compound,
+    Cow<'a, JavaStr> => String,
+    Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]> => Compound,
     CowList<'a> => List,
     Cow<'a, [i32]> => IntArray,
     Cow<'a, [i64]> => LongArray,
@@ -777,9 +777,9 @@ pub enum CowList<'a> {
     Float(Cow<'a, [f32]>),
     Double(Cow<'a, [f64]>),
     ByteArray(Cow<'a, [Cow<'a, [i8]>]>),
-    String(Cow<'a, [Cow<'a, str>]>),
+    String(Cow<'a, [Cow<'a, JavaStr>]>),
     List(Cow<'a, [CowList<'a>]>),
-    Compound(Cow<'a, [Cow<'a, [(Cow<'a, str>, CowTag<'a>)]>]>),
+    Compound(Cow<'a, [Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]>]>),
     IntArray(Cow<'a, [Cow<'a, [i32]>]>),
     LongArray(Cow<'a, [Cow<'a, [i64]>]>),
 }
@@ -1071,8 +1071,8 @@ impl_cow_froms! {
     f32 => Float,
     f64 => Double,
     Cow<'a, [i8]> => ByteArray,
-    Cow<'a, str> => String,
-    Cow<'a, [(Cow<'a, str>, CowTag<'a>)]> => Compound,
+    Cow<'a, JavaStr> => String,
+    Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]> => Compound,
     CowList<'a> => List,
     Cow<'a, [i32]> => IntArray,
     Cow<'a, [i64]> => LongArray,
@@ -1273,11 +1273,13 @@ impl PartialOrd<OwnedList> for BorrowedList<'_> {
                     .cmp(&other.len())
                     .then_with(|| a.iter().map(Cow::as_ref).cmp(b.iter().map(Vec::as_slice))),
             ),
-            (Self::String(a), Rhs::String(b)) => Some(
-                self.len()
-                    .cmp(&other.len())
-                    .then_with(|| a.iter().map(Cow::as_ref).cmp(b.iter().map(String::as_str))),
-            ),
+            (Self::String(a), Rhs::String(b)) => {
+                Some(self.len().cmp(&other.len()).then_with(|| {
+                    a.iter()
+                        .map(Cow::as_ref)
+                        .cmp(b.iter().map(JavaString::as_java_str))
+                }))
+            }
             (Self::List(a), Rhs::List(b)) => Some(
                 a.iter()
                     .partial_cmp(b.iter())
@@ -1296,7 +1298,7 @@ impl PartialOrd<OwnedList> for BorrowedList<'_> {
                     }
 
                     for (a, b) in a.iter().zip(b.iter()) {
-                        let key_ord = Ord::cmp(&*a.0, b.0.as_str());
+                        let key_ord = Ord::cmp(&*a.0, b.0.as_java_str());
                         if key_ord.is_ne() {
                             return Some(key_ord);
                         }
@@ -1354,11 +1356,13 @@ impl PartialOrd<OwnedList> for CowList<'_> {
                     .cmp(&other.len())
                     .then_with(|| a.iter().map(Cow::as_ref).cmp(b.iter().map(Vec::as_slice))),
             ),
-            (Self::String(a), Rhs::String(b)) => Some(
-                self.len()
-                    .cmp(&other.len())
-                    .then_with(|| a.iter().map(Cow::as_ref).cmp(b.iter().map(String::as_str))),
-            ),
+            (Self::String(a), Rhs::String(b)) => {
+                Some(self.len().cmp(&other.len()).then_with(|| {
+                    a.iter()
+                        .map(Cow::as_ref)
+                        .cmp(b.iter().map(JavaString::as_java_str))
+                }))
+            }
             (Self::List(a), Rhs::List(b)) => Some(
                 a.iter()
                     .partial_cmp(b.iter())
@@ -1377,7 +1381,7 @@ impl PartialOrd<OwnedList> for CowList<'_> {
                     }
 
                     for (a, b) in a.iter().zip(b.iter()) {
-                        let key_ord = Ord::cmp(&*a.0, b.0.as_str());
+                        let key_ord = Ord::cmp(&*a.0, b.0.as_java_str());
                         if key_ord.is_ne() {
                             return Some(key_ord);
                         }
@@ -1494,7 +1498,7 @@ mod arbitrary_impl {
 
     use arbitrary::Arbitrary;
     use arbitrary::Unstructured;
-    use compact_str::CompactString;
+    use java_string::JavaString;
 
     use crate::OwnedList;
     use crate::OwnedTag;
@@ -1529,19 +1533,54 @@ mod arbitrary_impl {
                 Ok(v)
             }
 
-            fn get_compounds(
+            fn get_java_string(u: &mut Unstructured) -> arbitrary::Result<JavaString> {
+                loop {
+                    let v = Arbitrary::arbitrary(u)?;
+                    if let Ok(s) = JavaString::from_modified_utf8(v) {
+                        return Ok(s);
+                    }
+                }
+            }
+
+            fn get_strings(u: &mut Unstructured) -> arbitrary::Result<Vec<JavaString>> {
+                let mut strings = Vec::new();
+
+                for _ in 0..u.arbitrary_len::<String>()? {
+                    strings.push(get_java_string(u)?);
+                }
+
+                Ok(strings)
+            }
+
+            fn get_compound(
                 u: &mut Unstructured,
-            ) -> arbitrary::Result<Vec<Vec<(CompactString, OwnedTag)>>> {
-                'outer: loop {
-                    let vs: Vec<Vec<(CompactString, OwnedTag)>> = Arbitrary::arbitrary(u)?;
-                    for v in &vs {
-                        if v.len() > 1 && v.iter().any(|(k, _)| k.is_empty()) {
-                            continue 'outer;
-                        }
+            ) -> arbitrary::Result<Vec<(JavaString, OwnedTag)>> {
+                let mut compound = Vec::new();
+
+                for _ in 0..u.arbitrary_len::<(String, OwnedTag)>()? {
+                    let k = get_java_string(u)?;
+                    if k.is_empty() {
+                        continue;
                     }
 
-                    return Ok(vs);
+                    let v = OwnedTag::arbitrary(u)?;
+                    compound.push((k, v));
                 }
+
+                Ok(compound)
+            }
+
+            fn get_compounds(
+                u: &mut Unstructured,
+            ) -> arbitrary::Result<Vec<Vec<(JavaString, OwnedTag)>>> {
+                let mut compounds = Vec::new();
+
+                for _ in 0..u.arbitrary_len::<Vec<(String, OwnedTag)>>()? {
+                    let compound = get_compound(u)?;
+                    compounds.push(compound);
+                }
+
+                Ok(compounds)
             }
 
             arbitrary::details::with_recursive_count(u, &RECURSIVE_COUNT, |u| {
@@ -1554,7 +1593,7 @@ mod arbitrary_impl {
                         4u64 => OwnedList::Float(get_f32s(u)?),
                         5u64 => OwnedList::Double(get_f64s(u)?),
                         6u64 => OwnedList::ByteArray(Arbitrary::arbitrary(u)?),
-                        7u64 => OwnedList::String(Arbitrary::arbitrary(u)?),
+                        7u64 => OwnedList::String(get_strings(u)?),
                         8u64 => OwnedList::List(Arbitrary::arbitrary(u)?),
                         9u64 => OwnedList::Compound(get_compounds(u)?),
                         10u64 => OwnedList::IntArray(Arbitrary::arbitrary(u)?),
@@ -1563,55 +1602,6 @@ mod arbitrary_impl {
                     },
                 )
             })
-        }
-
-        fn size_hint(depth: usize) -> (usize, ::core::option::Option<usize>) {
-            Self::try_size_hint(depth).unwrap_or_default()
-        }
-
-        #[inline]
-        fn try_size_hint(
-            depth: usize,
-        ) -> ::core::result::Result<
-            (usize, ::core::option::Option<usize>),
-            arbitrary::MaxRecursionReached,
-        > {
-            use arbitrary::size_hint::*;
-
-            Ok(and(
-                <u32 as arbitrary::Arbitrary>::size_hint(depth),
-                try_recursion_guard(depth, |depth| {
-                    Ok(or_all(&[
-                        Ok(and_all(&[<Vec<()> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<i8> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<i16> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<i32> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<i64> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<f32> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<f64> as Arbitrary>::try_size_hint(depth)?]))?,
-                        Ok(and_all(&[<Vec<Vec<i8>> as Arbitrary>::try_size_hint(
-                            depth,
-                        )?]))?,
-                        Ok(and_all(&[<Vec<String> as Arbitrary>::try_size_hint(
-                            depth,
-                        )?]))?,
-                        Ok(and_all(&[<Vec<OwnedList> as Arbitrary>::try_size_hint(
-                            depth,
-                        )?]))?,
-                        Ok(and_all(&[
-                            <Vec<Vec<(CompactString, OwnedTag)>> as Arbitrary>::try_size_hint(
-                                depth,
-                            )?,
-                        ]))?,
-                        Ok(and_all(&[<Vec<Vec<i32>> as Arbitrary>::try_size_hint(
-                            depth,
-                        )?]))?,
-                        Ok(and_all(&[<Vec<Vec<i64>> as Arbitrary>::try_size_hint(
-                            depth,
-                        )?]))?,
-                    ]))
-                })?,
-            ))
         }
     }
 }

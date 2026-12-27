@@ -101,7 +101,7 @@ pub use string::string_parser;
 ///         0, 11,
 ///         b'h', b'e', b'l', b'l', b'o', b' ', b'w', b'o', b'r', b'l', b'd',
 ///     ]),
-///     Ok(BorrowedTag::String("hello world").into())
+///     Ok(BorrowedTag::String("hello world".into()).into())
 /// );
 ///
 /// // List

@@ -2,6 +2,7 @@
 
 use std::borrow::Cow;
 
+use java_string::JavaStr;
 use winnow::{
     combinator::{fail, trace},
     error::ContextError,
@@ -113,7 +114,7 @@ pub fn list_parser<'s>(
             }
             TagType::String => {
                 let mut vec = Vec::with_capacity(len.min(
-                    options.preallocation_max / std::mem::size_of::<Cow<'_, [Cow<'_, str>]>>(),
+                    options.preallocation_max / std::mem::size_of::<Cow<'_, [Cow<'_, JavaStr>]>>(),
                 ));
 
                 for _ in 0..len {
@@ -136,7 +137,8 @@ pub fn list_parser<'s>(
             TagType::Compound => {
                 let mut vec = Vec::with_capacity(len.min(
                     options.preallocation_max
-                        / std::mem::size_of::<Cow<'_, [Cow<'_, [(Cow<'_, str>, CowTag<'_>)]>]>>(),
+                        / std::mem::size_of::<Cow<'_, [Cow<'_, [(Cow<'_, JavaStr>, CowTag<'_>)]>]>>(
+                        ),
                 ));
 
                 for _ in 0..len {
