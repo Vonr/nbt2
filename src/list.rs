@@ -975,7 +975,7 @@ impl<'a> CowList<'a> {
                 .map(|e| {
                     e.into_owned()
                         .into_iter()
-                        .map(|(k, v)| (k.into(), v.into_owned()))
+                        .map(|(k, v)| (k.into_owned(), v.into_owned()))
                         .collect::<Vec<_>>()
                 })
                 .collect(),
@@ -1023,7 +1023,7 @@ impl<'a> From<CowList<'a>> for CowTag<'a> {
                     .map(|e| {
                         e.into_owned()
                             .into_iter()
-                            .map(|(k, v)| (k.into(), v.into_owned()))
+                            .map(|(k, v)| (k.into_owned(), v.into_owned()))
                             .collect::<Vec<_>>()
                     })
                     .collect(),
