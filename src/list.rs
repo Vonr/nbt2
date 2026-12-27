@@ -573,12 +573,12 @@ impl<'a> BorrowedList<'a> {
     /// use ::nbt2::prelude::*;
     ///
     /// assert_eq!(
-    ///     BorrowedList::Byte(&[1, 2, 3]).into_owned(),
+    ///     BorrowedList::Byte(&[1, 2, 3]).to_owned(),
     ///     OwnedList::Byte(vec![1, 2, 3]),
     /// );
     /// ```
     #[must_use]
-    pub fn into_owned(&self) -> OwnedList {
+    pub fn to_owned(&self) -> OwnedList {
         match self {
             Self::End(v) => OwnedList::End(v.to_vec()),
             Self::Byte(v) => OwnedList::Byte(v.to_vec()),

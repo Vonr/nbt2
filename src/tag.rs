@@ -465,12 +465,12 @@ impl BorrowedTag<'_> {
     /// use ::nbt2::prelude::*;
     ///
     /// assert_eq!(
-    ///     BorrowedTag::ByteArray(&[1, 2, 3]).into_owned(),
+    ///     BorrowedTag::ByteArray(&[1, 2, 3]).to_owned(),
     ///     OwnedTag::ByteArray(vec![1, 2, 3]),
     /// );
     /// ```
     #[must_use]
-    pub fn into_owned(&self) -> OwnedTag {
+    pub fn to_owned(&self) -> OwnedTag {
         match self {
             Self::End => OwnedTag::End,
             Self::Byte(v) => OwnedTag::Byte(*v),
@@ -481,7 +481,7 @@ impl BorrowedTag<'_> {
             Self::Double(v) => OwnedTag::Double(*v),
             Self::ByteArray(v) => OwnedTag::ByteArray(v.to_vec()),
             Self::String(v) => OwnedTag::String(v.to_string()),
-            Self::List(v) => OwnedTag::List(v.into_owned()),
+            Self::List(v) => OwnedTag::List(v.to_owned()),
             Self::Compound(v) => v
                 .iter()
                 .map(|(k, v)| (CompactString::new(k), v.clone().into_owned()))
@@ -747,7 +747,7 @@ impl CowTag<'_> {
     pub fn into_owned(self) -> OwnedTag {
         match self {
             CowTag::Owned(v) => v,
-            CowTag::Borrowed(v) => v.into_owned(),
+            CowTag::Borrowed(v) => v.to_owned(),
         }
     }
 
