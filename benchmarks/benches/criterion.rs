@@ -29,9 +29,10 @@ fn bench_snbt_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
         b.iter_batched_ref(
             || s,
             |s| {
-                format!(
-                    "{}",
-                    black_box(black_box(s).display(SnbtEncodeOptions::JAVA_1_21_5))
+                black_box(
+                    black_box(s)
+                        .display(SnbtEncodeOptions::JAVA_1_21_5)
+                        .to_string(),
                 )
             },
             BatchSize::SmallInput,
