@@ -1,5 +1,6 @@
+#[doc(hidden)]
 #[macro_export]
-macro_rules! owned_tag {
+macro_rules! __owned_tag {
     ({ $($key:tt : $value:tt),* $(,)? }) => {{
         let v: [($crate::java_string::JavaString, $crate::OwnedTag); _] = [$(($crate::java_string::JavaString::from($key), owned_tag!(@value; $value)),)*];
         $crate::OwnedTag::from_iter(v)
@@ -17,7 +18,8 @@ macro_rules! owned_tag {
     ($expr:expr) => { $crate::OwnedTag::from($expr) };
 }
 
-pub use owned_tag;
+#[doc(inline)]
+pub use __owned_tag as owned_tag;
 
 #[cfg(test)]
 mod tests {
