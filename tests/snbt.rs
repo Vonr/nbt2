@@ -42,8 +42,16 @@ fn adversarial() {
 }
 
 #[test]
-fn big_data() {
+fn large() {
     let input = include_str!("./data/large.snbt");
+    let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
+
+    parser.parse(input).expect("parse to succeed");
+}
+
+#[test]
+fn ban() {
+    let input = include_str!("./data/ban.snbt");
     let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
 
     parser.parse(input).expect("parse to succeed");

@@ -27,3 +27,28 @@ fn complex() {
         Ok(complex)
     );
 }
+
+#[test]
+fn ban() {
+    let parser = || {
+        root_compound_parser(NbtDecodeOptions::JAVA_1_21_5).map(|(_, v)| {
+            v.into_iter()
+                .map(|(k, v)| (k.into(), v.into_owned()))
+                .collect::<OwnedTag>()
+        })
+    };
+    let ban = include_bytes!("./data/ban.dat");
+    let ban = parser().parse(ban).unwrap();
+
+    let expected_len = ban.serialized_size() as usize;
+    let mut v = Vec::with_capacity(expected_len);
+    ban.write(&mut v, NbtEncodeOptions::JAVA_1_21_5).unwrap();
+    assert_eq!(expected_len, v.len());
+
+    assert_eq!(
+        nbt_parser(NbtDecodeOptions::JAVA_1_21_5)
+            .parse(&v)
+            .map(CowTag::into_owned),
+        Ok(ban)
+    );
+}
