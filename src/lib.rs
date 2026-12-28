@@ -32,6 +32,7 @@ pub use ::java_string;
 pub use ::winnow;
 
 pub mod list;
+pub mod macros;
 pub mod nbt;
 pub mod numeric;
 pub mod snbt;
@@ -50,6 +51,7 @@ pub mod prelude {
     pub use ::winnow::Parser as _;
 
     pub use crate::list::{BorrowedList, CowList, OwnedList};
+    pub use crate::macros::owned_tag;
     pub use crate::nbt::parsers::nbt_parser;
     pub use crate::nbt::{NbtDecodeOptions, NbtEncodeOptions};
     pub use crate::snbt::display::SnbtDisplayable as _;
