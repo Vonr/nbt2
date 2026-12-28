@@ -1,13 +1,8 @@
 //! Parsers for SNBT lists.
 
-use winnow::{
-    combinator::trace,
-    error::{ContextError, StrContext},
-    prelude::*,
-};
+use winnow::{combinator::trace, error::ContextError, prelude::*};
 
 use crate::{
-    OwnedTag,
     list::OwnedList,
     snbt::SnbtDecodeOptions,
     snbt::parsers::{snbt_parser, ws},
@@ -39,7 +34,7 @@ pub fn list_parser<'s>(
     trace("list", move |input: &mut &'s str| {
         '['.parse_next(input)?;
 
-        let mut elements: OwnedList = OwnedList::End(Vec::new());
+        let mut list: OwnedList = OwnedList::End(Vec::new());
 
         loop {
             ws.parse_next(input)?;
@@ -47,60 +42,7 @@ pub fn list_parser<'s>(
                 break;
             }
 
-            let elem = snbt_parser(options).parse_next(input)?;
-
-            use OwnedList as L;
-            use OwnedTag as E;
-
-            match (&mut elements, elem) {
-                (L::End(list), E::End) => list.push(()),
-                (L::End(_), E::Byte(v)) => elements = OwnedList::Byte(vec![v]),
-                (L::End(_), E::Short(v)) => elements = OwnedList::Short(vec![v]),
-                (L::End(_), E::Int(v)) => elements = OwnedList::Int(vec![v]),
-                (L::End(_), E::Long(v)) => elements = OwnedList::Long(vec![v]),
-                (L::End(_), E::Float(v)) => elements = OwnedList::Float(vec![v]),
-                (L::End(_), E::Double(v)) => elements = OwnedList::Double(vec![v]),
-                (L::End(_), E::ByteArray(v)) => elements = L::ByteArray(vec![v]),
-                (L::End(_), E::String(v)) => elements = OwnedList::String(vec![v]),
-                (L::End(_), E::List(v)) => elements = OwnedList::List(vec![v]),
-                (L::End(_), E::Compound(v)) => elements = L::Compound(vec![v]),
-                (L::End(_), E::IntArray(v)) => elements = L::IntArray(vec![v]),
-                (L::End(_), E::LongArray(v)) => elements = L::LongArray(vec![v]),
-                (L::Byte(list), E::Byte(v)) => list.push(v),
-                (L::Short(list), E::Short(v)) => list.push(v),
-                (L::Int(list), E::Int(v)) => list.push(v),
-                (L::Long(list), E::Long(v)) => list.push(v),
-                (L::Float(list), E::Float(v)) => list.push(v),
-                (L::Double(list), E::Double(v)) => list.push(v),
-                (L::ByteArray(list), E::ByteArray(v)) => list.push(v),
-                (L::String(list), E::String(v)) => list.push(v),
-                (L::List(list), E::List(v)) => list.push(v),
-                (L::Compound(list), E::Compound(v)) => list.push(v),
-                (L::IntArray(list), E::IntArray(v)) => list.push(v),
-                (L::LongArray(list), E::LongArray(v)) => list.push(v),
-                (L::Compound(list), elem) => {
-                    if !options.heterogeneous_lists {
-                        let mut e = ContextError::from_input(input);
-                        e.push(StrContext::Label(
-                            "type (support for heterogeneous lists not enabled)",
-                        ));
-                        return Err(e);
-                    }
-                    list.push(elem.wrap());
-                }
-                (_, elem) => {
-                    if !options.heterogeneous_lists {
-                        let mut e = ContextError::from_input(input);
-                        e.push(StrContext::Label(
-                            "type (support for heterogeneous lists not enabled)",
-                        ));
-                        return Err(e);
-                    }
-                    let mut new_elements = elements.into_heterogeneous();
-                    new_elements.push(elem.wrap());
-                    elements = new_elements.into();
-                }
-            }
+            list.push(snbt_parser(options).parse_next(input)?);
 
             ws.parse_next(input)?;
 
@@ -109,7 +51,7 @@ pub fn list_parser<'s>(
             }
         }
 
-        if options.trailing_commas && !elements.is_empty() {
+        if options.trailing_commas && !list.is_empty() {
             ws.parse_next(input)?;
             let (Ok(_) | Err(())) = ','.parse_next(input);
         }
@@ -117,6 +59,6 @@ pub fn list_parser<'s>(
         ws.parse_next(input)?;
         ']'.parse_next(input)?;
 
-        Ok(elements)
+        Ok(list)
     })
 }

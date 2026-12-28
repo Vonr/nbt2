@@ -362,6 +362,47 @@ impl OwnedList {
                 }
             }
     }
+
+    pub fn push(&mut self, elem: OwnedTag) {
+        use OwnedList as L;
+        use OwnedTag as E;
+
+        match (self, elem) {
+            (L::End(list), E::End) => list.push(()),
+            (r @ L::End(_), E::Byte(v)) => *r = OwnedList::Byte(vec![v]),
+            (r @ L::End(_), E::Short(v)) => *r = OwnedList::Short(vec![v]),
+            (r @ L::End(_), E::Int(v)) => *r = OwnedList::Int(vec![v]),
+            (r @ L::End(_), E::Long(v)) => *r = OwnedList::Long(vec![v]),
+            (r @ L::End(_), E::Float(v)) => *r = OwnedList::Float(vec![v]),
+            (r @ L::End(_), E::Double(v)) => *r = OwnedList::Double(vec![v]),
+            (r @ L::End(_), E::ByteArray(v)) => *r = L::ByteArray(vec![v]),
+            (r @ L::End(_), E::String(v)) => *r = OwnedList::String(vec![v]),
+            (r @ L::End(_), E::List(v)) => *r = OwnedList::List(vec![v]),
+            (r @ L::End(_), E::Compound(v)) => *r = L::Compound(vec![v]),
+            (r @ L::End(_), E::IntArray(v)) => *r = L::IntArray(vec![v]),
+            (r @ L::End(_), E::LongArray(v)) => *r = L::LongArray(vec![v]),
+            (L::Byte(list), E::Byte(v)) => list.push(v),
+            (L::Short(list), E::Short(v)) => list.push(v),
+            (L::Int(list), E::Int(v)) => list.push(v),
+            (L::Long(list), E::Long(v)) => list.push(v),
+            (L::Float(list), E::Float(v)) => list.push(v),
+            (L::Double(list), E::Double(v)) => list.push(v),
+            (L::ByteArray(list), E::ByteArray(v)) => list.push(v),
+            (L::String(list), E::String(v)) => list.push(v),
+            (L::List(list), E::List(v)) => list.push(v),
+            (L::Compound(list), E::Compound(v)) => list.push(v),
+            (L::IntArray(list), E::IntArray(v)) => list.push(v),
+            (L::LongArray(list), E::LongArray(v)) => list.push(v),
+            (L::Compound(list), elem) => {
+                list.push(elem.wrap());
+            }
+            (r, elem) => {
+                let mut het = core::mem::replace(r, Self::End(Vec::new())).into_heterogeneous();
+                het.push(elem.wrap());
+                *r = het.into();
+            }
+        }
+    }
 }
 
 impl From<Vec<()>> for OwnedList {
@@ -392,14 +433,9 @@ impl_owned_froms! {
     Vec<i8> => ByteArray,
     JavaString => String,
     OwnedList => List,
+    Vec<(JavaString, OwnedTag)> => Compound,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
-}
-
-impl From<Vec<Vec<(JavaString, OwnedTag)>>> for OwnedList {
-    fn from(value: Vec<Vec<(JavaString, OwnedTag)>>) -> Self {
-        Self::Compound(value)
-    }
 }
 
 /// List of borrowed NBT tags
@@ -1489,6 +1525,18 @@ where
 {
     fn from_iter<I: IntoIterator<Item = E>>(iter: I) -> Self {
         Self::from(iter.into_iter().collect::<Vec<E>>())
+    }
+}
+
+impl FromIterator<OwnedTag> for OwnedList {
+    fn from_iter<I: IntoIterator<Item = OwnedTag>>(iter: I) -> Self {
+        let mut elements: OwnedList = OwnedList::End(Vec::new());
+
+        for elem in iter {
+            elements.push(elem);
+        }
+
+        elements
     }
 }
 
