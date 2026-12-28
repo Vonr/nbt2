@@ -940,6 +940,24 @@ impl_owned_froms! {
     Vec<i64> => LongArray,
 }
 
+impl From<&JavaStr> for OwnedTag {
+    fn from(value: &JavaStr) -> Self {
+        OwnedTag::String(value.into())
+    }
+}
+
+impl From<&str> for OwnedTag {
+    fn from(value: &str) -> Self {
+        OwnedTag::String(value.into())
+    }
+}
+
+impl From<String> for OwnedTag {
+    fn from(value: String) -> Self {
+        OwnedTag::String(value.into())
+    }
+}
+
 impl From<Vec<(JavaString, OwnedTag)>> for OwnedTag {
     fn from(value: Vec<(JavaString, OwnedTag)>) -> Self {
         Self::Compound(value)
@@ -988,6 +1006,18 @@ impl From<()> for BorrowedTag<'_> {
 impl From<()> for CowTag<'_> {
     fn from((): ()) -> Self {
         Self::Owned(OwnedTag::End)
+    }
+}
+
+impl<'a> From<&'a str> for BorrowedTag<'a> {
+    fn from(value: &'a str) -> Self {
+        Self::String(value.into())
+    }
+}
+
+impl<'a> From<&'a str> for CowTag<'a> {
+    fn from(value: &'a str) -> Self {
+        Self::Borrowed(BorrowedTag::String(value.into()))
     }
 }
 

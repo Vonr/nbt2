@@ -22,6 +22,7 @@ use crate::{
 ///
 /// # Examples
 /// ```
+/// # use ::std::borrow::Cow;
 /// # use ::nbt2::snbt::parsers::compound_parser;
 /// use ::nbt2::prelude::*;
 ///
@@ -32,7 +33,7 @@ use crate::{
 ///
 /// let decoded = parser.parse(r#"{'key': value,}"#).unwrap();
 /// assert_eq!(decoded.len(), 1);
-/// assert_eq!(decoded[0].0, "key");
+/// assert_eq!(&*decoded[0].0, "key");
 /// assert_eq!(decoded[0].1, OwnedTag::String("value".into()));
 ///
 /// assert!(parser.parse("{,}").is_err());

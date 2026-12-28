@@ -22,14 +22,15 @@ use crate::snbt::SnbtDecodeOptions;
 /// # Examples
 ///
 /// ```
+/// # use ::std::borrow::Cow;
 /// # use ::nbt2::snbt::parsers::string_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = string_parser(SnbtDecodeOptions::JAVA_1_21_5);
 ///
-/// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok("double quoted".into()));
-/// assert_eq!(parser.parse(&mut "'single quoted'"), Ok("single quoted".into()));
-/// assert_eq!(parser.parse(&mut "unquoted"), Ok("unquoted".into()));
+/// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok(Cow::Borrowed("double quoted".into())));
+/// assert_eq!(parser.parse(&mut "'single quoted'"), Ok(Cow::Borrowed("single quoted".into())));
+/// assert_eq!(parser.parse(&mut "unquoted"), Ok(Cow::Borrowed("unquoted".into())));
 ///
 /// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
 /// assert!(parser.parse(&mut "-invalid").is_err());
@@ -56,16 +57,17 @@ pub fn string_parser<'s>(
 /// # Examples
 ///
 /// ```
+/// # use ::std::borrow::Cow;
 /// # use ::nbt2::snbt::parsers::quoted_string_parser;
 /// use ::nbt2::prelude::*;
 ///
 /// let mut parser = quoted_string_parser(SnbtDecodeOptions::JAVA_1_21_5);
 ///
-/// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok("double quoted".into()));
-/// assert_eq!(parser.parse(&mut "'single quoted'"), Ok("single quoted".into()));
-/// assert_eq!(parser.parse(&mut "'new\nline'"), Ok("new\nline".into()));
-/// assert_eq!(parser.parse(&mut "\"\""), Ok("".into()));
-/// assert_eq!(parser.parse(&mut "\"\0\""), Ok("\0".into()));
+/// assert_eq!(parser.parse(&mut "\"double quoted\""), Ok(Cow::Borrowed("double quoted".into())));
+/// assert_eq!(parser.parse(&mut "'single quoted'"), Ok(Cow::Borrowed("single quoted".into())));
+/// assert_eq!(parser.parse(&mut "'new\nline'"), Ok(Cow::Borrowed("new\nline".into())));
+/// assert_eq!(parser.parse(&mut "\"\""), Ok(Cow::Borrowed("".into())));
+/// assert_eq!(parser.parse(&mut "\"\0\""), Ok(Cow::Borrowed("\0".into())));
 ///
 /// assert!(parser.parse(&mut "\"mismatched quotes'").is_err());
 /// assert!(parser.parse(&mut "unquoted").is_err());
