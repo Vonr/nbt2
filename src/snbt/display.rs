@@ -21,14 +21,19 @@ use crate::{
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 #[derive(Clone)]
 pub struct SnbtDisplayer<T> {
+    /// Data to display as SNBT.
     pub data: T,
+    /// Options for displaying the data.
     pub options: SnbtEncodeOptions,
 }
 
+/// Implemented for NBT tags and lists.
 pub trait SnbtDisplayable: Sized {
-    type Output;
+    /// Type of [`SnbtDisplayer::data`] being created.
+    type Data;
 
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output>;
+    /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data>;
 }
 
 trait WriteExt: Sized {
@@ -49,7 +54,7 @@ trait WriteExt: Sized {
         &'a V: SnbtDisplayable + 'a,
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
-        SnbtDisplayer<<&'a V as SnbtDisplayable>::Output>: std::fmt::Display;
+        SnbtDisplayer<<&'a V as SnbtDisplayable>::Data>: std::fmt::Display;
 
     fn write_snbt_str(self, options: SnbtEncodeOptions, s: &JavaStr)
     -> Result<(), std::fmt::Error>;
@@ -97,7 +102,7 @@ impl WriteExt for &mut Formatter<'_> {
         &'a V: SnbtDisplayable + 'a,
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
-        SnbtDisplayer<<&'a V as SnbtDisplayable>::Output>: Display,
+        SnbtDisplayer<<&'a V as SnbtDisplayable>::Data>: Display,
     {
         let mut iter = value.into_iter();
 

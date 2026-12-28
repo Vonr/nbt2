@@ -6,6 +6,7 @@
 #![allow(clippy::single_match_else)]
 #![allow(clippy::too_many_lines)]
 #![allow(clippy::items_after_statements)]
+#![warn(missing_docs)]
 
 //! # nbt2
 //!

@@ -8,9 +8,13 @@ use crate::{BorrowedTag, OwnedTag, TagType};
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum Integral {
+    /// 8-bit signed integer.
     Byte(i8),
+    /// 16-bit signed integer.
     Short(i16),
+    /// 32-bit signed integer.
     Int(i32),
+    /// 64-bit signed integer.
     Long(i64),
 }
 
@@ -158,7 +162,9 @@ impl Display for Integral {
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum Float {
+    /// 32-bit floating point number.
     Single(f32),
+    /// 64-bit floating point number.
     Double(f64),
 }
 

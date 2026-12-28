@@ -19,18 +19,34 @@ use crate::{
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[cfg_attr(feature = "arbitrary", derive(arbitrary::Arbitrary))]
 pub enum TagType {
+    /// Tag type for End.
     End = 0,
+    /// Tag type for Byte.
     Byte = 1,
+    /// Tag type for Short.
     Short = 2,
+    /// Tag type for Int.
     Int = 3,
+    /// Tag type for Long.
     Long = 4,
+    /// Tag type for Float.
     Float = 5,
+    /// Tag type for Double.
     Double = 6,
+    #[allow(clippy::doc_markdown)]
+    /// Tag type for ByteArray.
     ByteArray = 7,
+    /// Tag type for String.
     String = 8,
+    /// Tag type for List.
     List = 9,
+    /// Tag type for Compound.
     Compound = 10,
+    #[allow(clippy::doc_markdown)]
+    /// Tag type for IntArray.
     IntArray = 11,
+    #[allow(clippy::doc_markdown)]
+    /// Tag type for LongArray.
     LongArray = 12,
 }
 
@@ -124,18 +140,34 @@ where
 /// Owned NBT tag
 #[derive(Clone, PartialEq, Debug)]
 pub enum OwnedTag {
+    /// End tag.
     End,
+    /// Byte tag.
     Byte(i8),
+    /// Short tag.
     Short(i16),
+    /// Int tag.
     Int(i32),
+    /// Long tag.
     Long(i64),
+    /// Float tag.
     Float(f32),
+    /// Double tag.
     Double(f64),
+    #[allow(clippy::doc_markdown)]
+    /// ByteArray tag.
     ByteArray(Vec<i8>),
+    /// String tag.
     String(JavaString),
+    /// List tag.
     List(OwnedList),
+    /// Compound tag.
     Compound(Vec<(JavaString, OwnedTag)>),
+    #[allow(clippy::doc_markdown)]
+    /// IntArray tag.
     IntArray(Vec<i32>),
+    #[allow(clippy::doc_markdown)]
+    /// LongArray tag.
     LongArray(Vec<i64>),
 }
 
@@ -171,6 +203,16 @@ impl OwnedTag {
         }
     }
 
+    /// Wraps this tag into a single-element [`Vec<JavaString, OwnedTag>`].
+    ///
+    /// # Examples
+    /// ```
+    /// # use ::nbt2::prelude::*;
+    /// let tag = owned_tag!([B; 1, 2, 3]);
+    /// let wrapped = tag.clone().wrap();
+    ///
+    /// assert_eq!(wrapped, vec![("".into(), tag)]);
+    /// ```
     #[must_use]
     #[inline]
     pub fn wrap(self) -> Vec<(JavaString, OwnedTag)> {
@@ -415,21 +457,37 @@ impl OwnedTag {
     }
 }
 
-// Borrowed NBT tag
+/// Borrowed NBT tag
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum BorrowedTag<'a> {
+    /// End tag.
     End,
+    /// Byte tag.
     Byte(i8),
+    /// Short tag.
     Short(i16),
+    /// Int tag.
     Int(i32),
+    /// Long tag.
     Long(i64),
+    /// Float tag.
     Float(f32),
+    /// Double tag.
     Double(f64),
+    #[allow(clippy::doc_markdown)]
+    /// ByteArray tag.
     ByteArray(&'a [i8]),
+    /// String tag.
     String(&'a JavaStr),
+    /// List tag.
     List(BorrowedList<'a>),
+    /// Compound tag.
     Compound(&'a [(Cow<'a, JavaStr>, CowTag<'a>)]),
+    #[allow(clippy::doc_markdown)]
+    /// IntArray tag.
     IntArray(&'a [i32]),
+    #[allow(clippy::doc_markdown)]
+    /// LongArray tag.
     LongArray(&'a [i64]),
 }
 
@@ -735,7 +793,9 @@ impl BorrowedTag<'_> {
 /// Owned or borrowed NBT tag
 #[derive(Clone, Debug)]
 pub enum CowTag<'a> {
+    /// Owned tag.
     Owned(OwnedTag),
+    /// Borrowed tag.
     Borrowed(BorrowedTag<'a>),
 }
 
@@ -1328,7 +1388,7 @@ impl FromIterator<(JavaString, OwnedTag)> for OwnedTag {
 }
 
 impl SnbtDisplayable for &OwnedTag {
-    type Output = Self;
+    type Data = Self;
 
     /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
     ///
@@ -1343,7 +1403,7 @@ impl SnbtDisplayable for &OwnedTag {
     /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
     /// ```
     #[inline]
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data> {
         SnbtDisplayer {
             data: self,
             options,
@@ -1352,7 +1412,7 @@ impl SnbtDisplayable for &OwnedTag {
 }
 
 impl SnbtDisplayable for BorrowedTag<'_> {
-    type Output = Self;
+    type Data = Self;
 
     /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
     ///
@@ -1367,7 +1427,7 @@ impl SnbtDisplayable for BorrowedTag<'_> {
     /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
     /// ```
     #[inline]
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data> {
         SnbtDisplayer {
             data: self,
             options,
@@ -1376,7 +1436,7 @@ impl SnbtDisplayable for BorrowedTag<'_> {
 }
 
 impl<'a> SnbtDisplayable for &'a CowTag<'a> {
-    type Output = &'a CowTag<'a>;
+    type Data = &'a CowTag<'a>;
 
     /// Wraps the tag into a [`SnbtDisplayer`] with the given options.
     ///
@@ -1391,7 +1451,7 @@ impl<'a> SnbtDisplayable for &'a CowTag<'a> {
     /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
     /// ```
     #[inline]
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data> {
         SnbtDisplayer {
             data: self,
             options,

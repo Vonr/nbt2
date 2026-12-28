@@ -38,18 +38,34 @@ macro_rules! match_all {
 /// List of owned NBT tags
 #[derive(Clone, Debug)]
 pub enum OwnedList {
+    /// Empty list.
     End(Vec<()>),
+    /// List of Bytes.
     Byte(Vec<i8>),
+    /// List of Shorts.
     Short(Vec<i16>),
+    /// List of Ints.
     Int(Vec<i32>),
+    /// List of Longs.
     Long(Vec<i64>),
+    /// List of Floats.
     Float(Vec<f32>),
+    /// List of Doubles.
     Double(Vec<f64>),
+    #[allow(clippy::doc_markdown)]
+    /// List of ByteArrays.
     ByteArray(Vec<Vec<i8>>),
+    /// List of Strings.
     String(Vec<JavaString>),
+    /// List of Lists.
     List(Vec<OwnedList>),
+    /// List of Compounds.
     Compound(Vec<Vec<(JavaString, OwnedTag)>>),
+    #[allow(clippy::doc_markdown)]
+    /// List of IntArrays.
     IntArray(Vec<Vec<i32>>),
+    #[allow(clippy::doc_markdown)]
+    /// List of LongArrays.
     LongArray(Vec<Vec<i64>>),
 }
 
@@ -350,6 +366,30 @@ impl OwnedList {
             }
     }
 
+    /// Push an element into the list.
+    ///
+    /// Pushing an element into a [`OwnedList::End`] will turn it into a list of that element's type.
+    ///
+    /// Pushing a non-matching element into any other variant will heterogenize its elements via
+    /// [`OwnedTag::wrap`] and turn it into a [`OwnedList::Compound`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// # use ::nbt2::prelude::*;
+    /// let mut list = OwnedList::End(Vec::new());
+    /// assert!(list.tag() == TagType::End);
+    ///
+    /// // This turns the list into a list of bytes.
+    /// list.push(OwnedTag::Byte(1));
+    /// assert!(list.tag() == TagType::Byte);
+    /// assert_eq!(list.len(), 1);
+    ///
+    /// // This heterogenizes the list.
+    /// list.push(OwnedTag::Compound(vec![("key".into(), "value".into())]));
+    /// assert!(list.tag() == TagType::Compound);
+    /// assert_eq!(list.len(), 2);
+    /// ```
     #[inline]
     pub fn push(&mut self, elem: OwnedTag) {
         use OwnedList as L;
@@ -394,7 +434,7 @@ impl OwnedList {
 }
 
 impl SnbtDisplayable for &OwnedList {
-    type Output = Self;
+    type Data = Self;
 
     /// Wraps the list into a [`SnbtDisplayer`] with the given options.
     ///
@@ -409,7 +449,7 @@ impl SnbtDisplayable for &OwnedList {
     /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
     /// ```
     #[inline]
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data> {
         SnbtDisplayer {
             data: self,
             options,
@@ -453,18 +493,34 @@ impl_owned_froms! {
 /// List of borrowed NBT tags
 #[derive(Clone, Copy, Debug)]
 pub enum BorrowedList<'a> {
+    /// Empty list.
     End(&'a [()]),
+    /// List of Bytes.
     Byte(&'a [i8]),
+    /// List of Shorts.
     Short(&'a [i16]),
+    /// List of Ints.
     Int(&'a [i32]),
+    /// List of Longs.
     Long(&'a [i64]),
+    /// List of Floats.
     Float(&'a [f32]),
+    /// List of Doubles.
     Double(&'a [f64]),
+    #[allow(clippy::doc_markdown)]
+    /// List of ByteArrays.
     ByteArray(&'a [Cow<'a, [i8]>]),
+    /// List of Strings.
     String(&'a [Cow<'a, JavaStr>]),
+    /// List of Lists.
     List(&'a [CowList<'a>]),
+    /// List of Compounds.
     Compound(&'a [Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]>]),
+    #[allow(clippy::doc_markdown)]
+    /// List of IntArrays.
     IntArray(&'a [Cow<'a, [i32]>]),
+    #[allow(clippy::doc_markdown)]
+    /// List of LongArrays.
     LongArray(&'a [Cow<'a, [i64]>]),
 }
 
@@ -721,7 +777,7 @@ impl<'a> BorrowedList<'a> {
 }
 
 impl SnbtDisplayable for BorrowedList<'_> {
-    type Output = Self;
+    type Data = Self;
 
     /// Wraps the list into a [`SnbtDisplayer`] with the given options.
     ///
@@ -736,7 +792,7 @@ impl SnbtDisplayable for BorrowedList<'_> {
     /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
     /// ```
     #[inline]
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data> {
         SnbtDisplayer {
             data: self,
             options,
@@ -826,18 +882,34 @@ impl_borrowed_froms! {
 /// List of owned or borrowed NBT tags
 #[derive(Clone, Debug)]
 pub enum CowList<'a> {
+    /// Empty list.
     End(Cow<'a, [()]>),
+    /// List of Bytes.
     Byte(Cow<'a, [i8]>),
+    /// List of Shorts.
     Short(Cow<'a, [i16]>),
+    /// List of Ints.
     Int(Cow<'a, [i32]>),
+    /// List of Longs.
     Long(Cow<'a, [i64]>),
+    /// List of Floats.
     Float(Cow<'a, [f32]>),
+    /// List of Doubles.
     Double(Cow<'a, [f64]>),
+    #[allow(clippy::doc_markdown)]
+    /// List of ByteArrays.
     ByteArray(Cow<'a, [Cow<'a, [i8]>]>),
+    /// List of Strings.
     String(Cow<'a, [Cow<'a, JavaStr>]>),
+    /// List of Lists.
     List(Cow<'a, [CowList<'a>]>),
+    /// List of Compounds.
     Compound(Cow<'a, [Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]>]>),
+    #[allow(clippy::doc_markdown)]
+    /// List of IntArrays.
     IntArray(Cow<'a, [Cow<'a, [i32]>]>),
+    #[allow(clippy::doc_markdown)]
+    /// List of LongArrays.
     LongArray(Cow<'a, [Cow<'a, [i64]>]>),
 }
 
@@ -1028,7 +1100,7 @@ impl<'a> CowList<'a> {
 }
 
 impl<'a> SnbtDisplayable for &'a CowList<'a> {
-    type Output = Self;
+    type Data = Self;
 
     /// Wraps the list into a [`SnbtDisplayer`] with the given options.
     ///
@@ -1043,7 +1115,7 @@ impl<'a> SnbtDisplayable for &'a CowList<'a> {
     /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
     /// ```
     #[inline]
-    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Data> {
         SnbtDisplayer {
             data: self,
             options,

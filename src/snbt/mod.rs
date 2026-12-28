@@ -84,6 +84,7 @@ pub struct SnbtDecodeOptions {
 }
 
 impl SnbtDecodeOptions {
+    /// Options mirroring Java 1.0.0's behaviour.
     pub const JAVA_1_0_0: Self = Self {
         escape_sequences: true,
         int_arrays: false,
@@ -102,22 +103,25 @@ impl SnbtDecodeOptions {
         deduplicate_compounds: true,
     };
 
+    /// Options mirroring Java 1.2.1's behaviour.
     pub const JAVA_1_2_1: Self = Self {
         int_arrays: true,
-
         ..Self::JAVA_1_0_0
     };
 
+    /// Options mirroring Java 1.12.0's behaviour.
     pub const JAVA_1_12_0: Self = Self {
         long_arrays: true,
         ..Self::JAVA_1_2_1
     };
 
+    /// Options mirroring Java 1.14.0's behaviour.
     pub const JAVA_1_14_0: Self = Self {
         single_quotes: true,
         ..Self::JAVA_1_12_0
     };
 
+    /// Options mirroring Java 1.21.5's behaviour.
     pub const JAVA_1_21_5: Self = Self {
         freeform_numerals: true,
         integral_radixes: true,
@@ -182,6 +186,7 @@ pub struct SnbtEncodeOptions {
 }
 
 impl SnbtEncodeOptions {
+    /// Options mirroring Java 1.0.0's behaviour.
     pub const JAVA_1_0_0: Self = Self {
         escape_sequences: true,
         int_arrays: false,
@@ -191,21 +196,25 @@ impl SnbtEncodeOptions {
         extended_escape_sequences: false,
     };
 
+    /// Options mirroring Java 1.2.1's behaviour.
     pub const JAVA_1_2_1: Self = Self {
         int_arrays: true,
         ..Self::JAVA_1_0_0
     };
 
+    /// Options mirroring Java 1.12.0's behaviour.
     pub const JAVA_1_12_0: Self = Self {
         long_arrays: true,
         ..Self::JAVA_1_2_1
     };
 
+    /// Options mirroring Java 1.14.0's behaviour.
     pub const JAVA_1_14_0: Self = Self {
         single_quotes: true,
         ..Self::JAVA_1_12_0
     };
 
+    /// Options mirroring Java 1.21.5's behaviour.
     pub const JAVA_1_21_5: Self = Self {
         heterogeneous_lists: true,
         extended_escape_sequences: true,

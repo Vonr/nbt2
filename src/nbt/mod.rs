@@ -28,6 +28,7 @@ pub struct NbtDecodeOptions {
 }
 
 impl NbtDecodeOptions {
+    /// Options mirroring Java 1.0.0's behaviour.
     pub const JAVA_1_0_0: Self = Self {
         preallocation_max: 0,
         little_endian: false,
@@ -37,16 +38,19 @@ impl NbtDecodeOptions {
         deduplicate_compounds: true,
     };
 
+    /// Options mirroring Java 1.2.1's behaviour.
     pub const JAVA_1_2_1: Self = Self {
         int_arrays: true,
         ..Self::JAVA_1_0_0
     };
 
+    /// Options mirroring Java 1.12.0's behaviour.
     pub const JAVA_1_12_0: Self = Self {
         long_arrays: true,
         ..Self::JAVA_1_2_1
     };
 
+    /// Options mirroring Java 1.21.5's behaviour.
     pub const JAVA_1_21_5: Self = Self {
         heterogeneous_lists: true,
         ..Self::JAVA_1_12_0
@@ -112,6 +116,7 @@ pub struct NbtEncodeOptions {
 }
 
 impl NbtEncodeOptions {
+    /// Options mirroring Java 1.0.0's behaviour.
     pub const JAVA_1_0_0: Self = Self {
         little_endian: false,
         int_arrays: false,
@@ -120,16 +125,19 @@ impl NbtEncodeOptions {
         deduplicate_compounds: true,
     };
 
+    /// Options mirroring Java 1.2.1's behaviour.
     pub const JAVA_1_2_1: Self = Self {
         int_arrays: true,
         ..Self::JAVA_1_0_0
     };
 
+    /// Options mirroring Java 1.12.0's behaviour.
     pub const JAVA_1_12_0: Self = Self {
         long_arrays: true,
         ..Self::JAVA_1_2_1
     };
 
+    /// Options mirroring Java 1.21.5's behaviour.
     pub const JAVA_1_21_5: Self = Self {
         heterogeneous_lists: true,
         ..Self::JAVA_1_12_0
