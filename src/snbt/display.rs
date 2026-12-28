@@ -203,6 +203,10 @@ impl WriteExt for &mut Formatter<'_> {
                             s = &s[1..];
                         }
                     }
+                    n if let Some(c) = c.as_char() => {
+                        self.write_char(c)?;
+                        s = &s[n..];
+                    }
                     2 if extended_escape => {
                         self.write_str("\\u")?;
                         let bytes = u32::to_be_bytes(c.as_u32());
@@ -227,7 +231,7 @@ impl WriteExt for &mut Formatter<'_> {
                         self.write_str(u8_to_hex(bytes[3]))?;
                         s = &s[4..];
                     }
-                    _ => self.write_char(c.as_char().ok_or(std::fmt::Error)?)?,
+                    _ => return Err(std::fmt::Error),
                 }
             }
 
