@@ -125,6 +125,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
     })
 }
 
+#[inline]
 pub(crate) fn ws(s: &mut &str) -> winnow::Result<()> {
     trace("whitespace", repeat(.., one_of((' ', '\t', '\n', '\r')))).parse_next(s)
 }

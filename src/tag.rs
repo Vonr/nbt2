@@ -59,6 +59,7 @@ impl TagType {
     ///
     /// Returns an [`InvalidTagError`] if the value is not a valid NBT tag type or the corresponding
     /// NBT tag type is not enabled in `options`.
+    #[inline]
     pub fn try_from_options(value: u8, options: NbtDecodeOptions) -> Result<Self, InvalidTagError> {
         let tag = Self::try_from(value)?;
 
@@ -86,6 +87,7 @@ impl std::error::Error for InvalidTagError {}
 impl TryFrom<u8> for TagType {
     type Error = InvalidTagError;
 
+    #[inline]
     fn try_from(value: u8) -> Result<Self, Self::Error> {
         Ok(match value {
             x if x == Self::End as _ => Self::End,
@@ -113,6 +115,7 @@ where
         + winnow::stream::Compare<u8>,
     E: winnow::error::ParserError<I>,
 {
+    #[inline]
     fn parse_next(&mut self, input: &mut I) -> winnow::Result<TagType, E> {
         (*self as u8).value(*self).parse_next(input)
     }
@@ -149,6 +152,7 @@ impl OwnedTag {
     /// assert_eq!(OwnedTag::Int(30).tag(), TagType::Int);
     /// ```
     #[must_use]
+    #[inline]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End => TagType::End,
@@ -168,6 +172,7 @@ impl OwnedTag {
     }
 
     #[must_use]
+    #[inline]
     pub fn wrap(self) -> Vec<(JavaString, OwnedTag)> {
         match self {
             Self::Compound(compound) => compound,
@@ -205,6 +210,7 @@ impl OwnedTag {
     ///
     /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
     /// to it.
+    #[inline]
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -357,6 +363,7 @@ impl OwnedTag {
     /// assert_eq!(buf.capacity(), size);
     /// ```
     #[must_use]
+    #[inline]
     pub fn serialized_size(&self) -> u64 {
         core::mem::size_of::<TagType>() as u64 + self.serialized_size_untagged()
     }
@@ -439,6 +446,7 @@ impl BorrowedTag<'_> {
     /// assert_eq!(BorrowedTag::Int(30).tag(), TagType::Int);
     /// ```
     #[must_use]
+    #[inline]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End => TagType::End,
@@ -470,6 +478,7 @@ impl BorrowedTag<'_> {
     /// );
     /// ```
     #[must_use]
+    #[inline]
     pub fn to_owned(&self) -> OwnedTag {
         match self {
             Self::End => OwnedTag::End,
@@ -519,6 +528,7 @@ impl BorrowedTag<'_> {
     ///
     /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
     /// to it.
+    #[inline]
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -670,6 +680,7 @@ impl BorrowedTag<'_> {
     /// assert_eq!(buf.capacity(), size);
     /// ```
     #[must_use]
+    #[inline]
     pub fn serialized_size(&self) -> u64 {
         core::mem::size_of::<TagType>() as u64 + self.serialized_size_untagged()
     }
@@ -744,6 +755,7 @@ impl CowTag<'_> {
     /// );
     /// ```
     #[must_use]
+    #[inline]
     pub fn into_owned(self) -> OwnedTag {
         match self {
             CowTag::Owned(v) => v,
@@ -763,6 +775,7 @@ impl CowTag<'_> {
     /// assert_eq!(CowTag::from(OwnedTag::Int(30)).tag(), TagType::Int);
     /// ```
     #[must_use]
+    #[inline]
     pub fn tag(&self) -> TagType {
         match self {
             CowTag::Owned(v) => v.tag(),
@@ -799,6 +812,7 @@ impl CowTag<'_> {
     ///
     /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
     /// to it.
+    #[inline]
     pub fn write(
         &self,
         w: &mut impl std::io::Write,
@@ -838,6 +852,7 @@ impl CowTag<'_> {
     ///
     /// Returns an [`std::io::Error`] if the writer returns an error while this tag is being written
     /// to it.
+    #[inline]
     pub fn write_untagged(
         &self,
         w: &mut impl std::io::Write,
@@ -868,6 +883,7 @@ impl CowTag<'_> {
     /// assert_eq!(buf.capacity(), size);
     /// ```
     #[must_use]
+    #[inline]
     pub fn serialized_size(&self) -> u64 {
         match self {
             CowTag::Owned(v) => v.serialized_size(),
@@ -894,6 +910,7 @@ impl CowTag<'_> {
     /// assert_eq!(buf.capacity(), size);
     /// ```
     #[must_use]
+    #[inline]
     pub fn serialized_size_untagged(&self) -> u64 {
         match self {
             CowTag::Owned(v) => v.serialized_size_untagged(),
@@ -1325,6 +1342,7 @@ impl SnbtDisplayable for &OwnedTag {
     /// assert_eq!(format!("{display}"), "[B;1,2,3]");
     /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
     /// ```
+    #[inline]
     fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
         SnbtDisplayer {
             data: self,
@@ -1348,6 +1366,7 @@ impl SnbtDisplayable for BorrowedTag<'_> {
     /// assert_eq!(format!("{display}"), "[B;1,2,3]");
     /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
     /// ```
+    #[inline]
     fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
         SnbtDisplayer {
             data: self,
@@ -1371,6 +1390,7 @@ impl<'a> SnbtDisplayable for &'a CowTag<'a> {
     /// assert_eq!(format!("{display}"), "[B;1,2,3]");
     /// assert_eq!(format!("{display:#}"), "[B; 1, 2, 3]");
     /// ```
+    #[inline]
     fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
         SnbtDisplayer {
             data: self,

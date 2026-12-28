@@ -56,6 +56,7 @@ trait WriteExt: Sized {
 }
 
 impl WriteExt for &mut Formatter<'_> {
+    #[inline]
     fn write_str_alt(self, def: &str, alt: &str) -> std::fmt::Result {
         self.write_str(match self.alternate() {
             true => alt,
@@ -63,6 +64,7 @@ impl WriteExt for &mut Formatter<'_> {
         })
     }
 
+    #[inline]
     fn write_comma(self) -> std::fmt::Result {
         match self.alternate() {
             true => self.write_str(", "),
@@ -70,6 +72,7 @@ impl WriteExt for &mut Formatter<'_> {
         }
     }
 
+    #[inline]
     fn write_iter<E: Display>(self, value: impl IntoIterator<Item = E>) -> std::fmt::Result {
         let mut iter = value.into_iter();
         if let Some(first) = iter.next() {
@@ -180,7 +183,7 @@ impl WriteExt for &mut Formatter<'_> {
                     1 => {
                         if escape && (c == '\\' || quote_char.is_some_and(|q| q == c)) {
                             self.write_char('\\')?;
-                            self.write_char(c.as_char().unwrap())?;
+                            self.write_char(c.as_char().ok_or(std::fmt::Error)?)?;
                             s = &s[1..];
                         } else if !extended_escape || (' '..='~').contains(&c) {
                             let len = 1 + s.as_bytes()[1..]
@@ -224,7 +227,7 @@ impl WriteExt for &mut Formatter<'_> {
                         self.write_str(u8_to_hex(bytes[3]))?;
                         s = &s[4..];
                     }
-                    _ => unreachable!(),
+                    _ => self.write_char(c.as_char().ok_or(std::fmt::Error)?)?,
                 }
             }
 

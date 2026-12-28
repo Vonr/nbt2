@@ -7,7 +7,10 @@ use java_string::{JavaStr, JavaString};
 use crate::{
     BorrowedTag, OwnedTag, TagType,
     nbt::NbtEncodeOptions,
-    snbt::{SnbtEncodeOptions, display::SnbtDisplayer},
+    snbt::{
+        SnbtEncodeOptions,
+        display::{SnbtDisplayable, SnbtDisplayer},
+    },
     tag::{CowTag, mutf8_len, write_mutf8},
     util::write_slice_endianed,
 };
@@ -65,6 +68,7 @@ impl OwnedList {
     /// assert!(!v.is_empty());
     /// ```
     #[must_use]
+    #[inline]
     pub fn is_empty(&self) -> bool {
         match_all!(self, |v| v.is_empty())
     }
@@ -81,6 +85,7 @@ impl OwnedList {
     /// assert_eq!(a.len(), 3);
     /// ```
     #[must_use]
+    #[inline]
     pub fn len(&self) -> usize {
         match_all!(self, |v| v.len())
     }
@@ -97,6 +102,7 @@ impl OwnedList {
     /// assert_eq!(OwnedList::Int(vec![]).tag(), TagType::Int);
     /// ```
     #[must_use]
+    #[inline]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End(_) => TagType::End,
@@ -129,32 +135,13 @@ impl OwnedList {
     ///     &[("".into(), OwnedTag::Byte(3))],
     /// ]);
     /// ```
+    #[inline]
     pub fn into_heterogeneous(self) -> Vec<Vec<(JavaString, OwnedTag)>> {
         match_all!(self, |v| v
             .into_iter()
             .map(Into::into)
             .map(OwnedTag::wrap)
             .collect())
-    }
-
-    /// Wraps the list into a [`SnbtDisplayer`] with the given options.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ::nbt2::prelude::*;
-    ///
-    /// let v = OwnedList::Byte(vec![1, 2, 3]);
-    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
-    /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
-    /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
-    /// ```
-    #[must_use]
-    pub fn display(&self, options: SnbtEncodeOptions) -> SnbtDisplayer<&Self> {
-        SnbtDisplayer {
-            data: self,
-            options,
-        }
     }
 
     /// Writes the list as NBT into a [`std::io::Write`].
@@ -363,6 +350,7 @@ impl OwnedList {
             }
     }
 
+    #[inline]
     pub fn push(&mut self, elem: OwnedTag) {
         use OwnedList as L;
         use OwnedTag as E;
@@ -401,6 +389,30 @@ impl OwnedList {
                 het.push(elem.wrap());
                 *r = het.into();
             }
+        }
+    }
+}
+
+impl SnbtDisplayable for &OwnedList {
+    type Output = Self;
+
+    /// Wraps the list into a [`SnbtDisplayer`] with the given options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ::nbt2::prelude::*;
+    ///
+    /// let v = OwnedList::Byte(vec![1, 2, 3]);
+    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
+    /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
+    /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
+    /// ```
+    #[inline]
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+        SnbtDisplayer {
+            data: self,
+            options,
         }
     }
 }
@@ -471,6 +483,7 @@ impl<'a> BorrowedList<'a> {
     /// assert!(!v.is_empty());
     /// ```
     #[must_use]
+    #[inline]
     pub fn is_empty(&self) -> bool {
         match_all!(self, |v| v.is_empty())
     }
@@ -487,6 +500,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(a.len(), 3);
     /// ```
     #[must_use]
+    #[inline]
     pub fn len(&self) -> usize {
         match_all!(self, |v| v.len())
     }
@@ -542,6 +556,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(iterator.next(), None);
     /// ```
     #[must_use]
+    #[inline]
     pub fn iter(self) -> BorrowedListIter<'a> {
         BorrowedListIter {
             list: self,
@@ -561,6 +576,7 @@ impl<'a> BorrowedList<'a> {
     /// assert_eq!(BorrowedList::Int(&[]).tag(), TagType::Int);
     /// ```
     #[must_use]
+    #[inline]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End(_) => TagType::End,
@@ -576,26 +592,6 @@ impl<'a> BorrowedList<'a> {
             Self::Compound(_) => TagType::Compound,
             Self::IntArray(_) => TagType::IntArray,
             Self::LongArray(_) => TagType::LongArray,
-        }
-    }
-
-    /// Wraps the list into a [`SnbtDisplayer`] with the given options.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ::nbt2::prelude::*;
-    ///
-    /// let v = BorrowedList::Byte(&[1, 2, 3]);
-    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
-    /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
-    /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
-    /// ```
-    #[must_use]
-    pub fn display(&'a self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self> {
-        SnbtDisplayer {
-            data: *self,
-            options,
         }
     }
 
@@ -724,6 +720,30 @@ impl<'a> BorrowedList<'a> {
     }
 }
 
+impl SnbtDisplayable for BorrowedList<'_> {
+    type Output = Self;
+
+    /// Wraps the list into a [`SnbtDisplayer`] with the given options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ::nbt2::prelude::*;
+    ///
+    /// let v = BorrowedList::Byte(&[1, 2, 3]);
+    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
+    /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
+    /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
+    /// ```
+    #[inline]
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+        SnbtDisplayer {
+            data: self,
+            options,
+        }
+    }
+}
+
 impl<'a> IntoIterator for BorrowedList<'a> {
     type Item = BorrowedTag<'a>;
 
@@ -759,6 +779,7 @@ pub struct BorrowedListIter<'a> {
 impl<'a> Iterator for BorrowedListIter<'a> {
     type Item = BorrowedTag<'a>;
 
+    #[inline]
     fn next(&mut self) -> Option<Self::Item> {
         let item = self.list.get(self.index);
         if item.is_some() {
@@ -835,6 +856,7 @@ impl<'a> CowList<'a> {
     /// assert!(!v.is_empty());
     /// ```
     #[must_use]
+    #[inline]
     pub fn is_empty(&self) -> bool {
         match_all!(self, |v| v.is_empty())
     }
@@ -851,6 +873,7 @@ impl<'a> CowList<'a> {
     /// assert_eq!(a.len(), 3);
     /// ```
     #[must_use]
+    #[inline]
     pub fn len(&self) -> usize {
         match_all!(self, |v| v.len())
     }
@@ -869,6 +892,7 @@ impl<'a> CowList<'a> {
     /// );
     /// ```
     #[must_use]
+    #[inline]
     pub fn as_borrowed(&'a self) -> BorrowedList<'a> {
         match self {
             Self::End(v) => BorrowedList::End(v),
@@ -932,6 +956,7 @@ impl<'a> CowList<'a> {
     /// assert_eq!(CowList::Int((&[]).into()).tag(), TagType::Int);
     /// ```
     #[must_use]
+    #[inline]
     pub fn tag(&self) -> TagType {
         match self {
             Self::End(_) => TagType::End,
@@ -947,26 +972,6 @@ impl<'a> CowList<'a> {
             Self::Compound(_) => TagType::Compound,
             Self::IntArray(_) => TagType::IntArray,
             Self::LongArray(_) => TagType::LongArray,
-        }
-    }
-
-    /// Wraps the list into a [`SnbtDisplayer`] with the given options.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use ::nbt2::prelude::*;
-    ///
-    /// let v = CowList::Byte((&[1, 2, 3]).into());
-    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
-    /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
-    /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
-    /// ```
-    #[must_use]
-    pub fn display(&'a self, options: SnbtEncodeOptions) -> SnbtDisplayer<&'a Self> {
-        SnbtDisplayer {
-            data: self,
-            options,
         }
     }
 
@@ -989,6 +994,7 @@ impl<'a> CowList<'a> {
     ///     v
     /// );
     /// ```
+    #[must_use]
     pub fn into_owned(self) -> OwnedList {
         match self {
             Self::End(v) => OwnedList::End(v.into_owned()),
@@ -1017,6 +1023,30 @@ impl<'a> CowList<'a> {
                 .collect(),
             Self::IntArray(v) => v.into_owned().into_iter().map(Cow::into_owned).collect(),
             Self::LongArray(v) => v.into_owned().into_iter().map(Cow::into_owned).collect(),
+        }
+    }
+}
+
+impl<'a> SnbtDisplayable for &'a CowList<'a> {
+    type Output = Self;
+
+    /// Wraps the list into a [`SnbtDisplayer`] with the given options.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use ::nbt2::prelude::*;
+    ///
+    /// let v = CowList::Byte((&[1, 2, 3]).into());
+    /// let display = v.display(SnbtEncodeOptions::JAVA_1_21_5);
+    /// assert_eq!(format!("{display}"), "[1B,2B,3B]");
+    /// assert_eq!(format!("{display:#}"), "[1B, 2B, 3B]");
+    /// ```
+    #[inline]
+    fn display(self, options: SnbtEncodeOptions) -> SnbtDisplayer<Self::Output> {
+        SnbtDisplayer {
+            data: self,
+            options,
         }
     }
 }

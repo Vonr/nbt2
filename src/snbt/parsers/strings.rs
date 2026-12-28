@@ -191,6 +191,7 @@ fn escape_sequence_parser<'s>(
     })
 }
 
+#[inline]
 fn hex_as_char<const LEN: usize>(input: &mut &str) -> winnow::Result<JavaCodePoint> {
     assert!(LEN <= 8);
 
@@ -200,16 +201,19 @@ fn hex_as_char<const LEN: usize>(input: &mut &str) -> winnow::Result<JavaCodePoi
         .parse_next(input)
 }
 
+#[inline]
 fn parse_unicode_name(input: &mut &str) -> Result<char> {
     take_while(1.., ('a'..='z', 'A'..='Z', '0'..='9', '-', '_', ' '))
         .verify_map(unicode_names2::character)
         .parse_next(input)
 }
 
+#[inline]
 pub(crate) fn char_may_be_unquoted(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'-' || c == b'+' || c == b'.' || c == b'_'
 }
 
+#[inline]
 pub(crate) fn char_may_start_unquoted(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'_'
 }

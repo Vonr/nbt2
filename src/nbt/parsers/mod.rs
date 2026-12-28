@@ -194,6 +194,7 @@ pub fn nbt_parser<'s>(
     }
 }
 
+#[inline]
 pub(crate) fn take_array<const N: usize>(input: &mut &[u8]) -> winnow::Result<[u8; N]> {
     trace("take array", take(N).try_map(<[u8; N]>::try_from)).parse_next(input)
 }
