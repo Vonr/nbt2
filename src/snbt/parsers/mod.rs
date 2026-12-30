@@ -2,7 +2,6 @@
 
 use std::borrow::Cow;
 
-use java_string::JavaString;
 use winnow::ascii::Caseless;
 use winnow::combinator::{alt, delimited, dispatch, eof, fail, peek, repeat, terminated, trace};
 use winnow::error::ContextError;
@@ -108,7 +107,7 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                         .map(|compound| {
                             compound
                                 .into_iter()
-                                .map(|(k, v)| (k.into(), v))
+                                .map(|(k, v)| (k.into_owned(), v))
                                 .collect()
                         }),
                     _ => fail.context(StrContext::Label("non-string tag")),
@@ -116,7 +115,6 @@ pub fn snbt_parser<'s>(options: SnbtDecodeOptions) -> impl Parser<&'s str, Owned
                 string_parser(options)
                     .context(StrContext::Label("string"))
                     .map(Cow::into_owned)
-                    .map(JavaString::from)
                     .map(OwnedTag::String),
             )),
             ws,

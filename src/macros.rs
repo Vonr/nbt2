@@ -52,7 +52,7 @@
 #[macro_export]
 macro_rules! __owned_tag {
     ({ $($key:tt : $value:tt),* $(,)? }) => {{
-        let v: [($crate::java_string::JavaString, $crate::OwnedTag); _] = [$(($crate::java_string::JavaString::from($key), owned_tag!(@value; $value)),)*];
+        let v: [($crate::java_string::SmallJavaString, $crate::OwnedTag); _] = [$(($crate::java_string::SmallJavaString::from($key), owned_tag!(@value; $value)),)*];
         $crate::OwnedTag::from_iter(v)
     }};
     (@value; $ident:ident) => { $crate::OwnedTag::from($ident) };

@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cmp::Ordering};
 
-use java_string::{JavaStr, JavaString};
+use nbt2_java_string::{SmallJavaStr, SmallJavaString};
 
 use crate::{
     BorrowedTag, OwnedTag, TagType,
@@ -56,11 +56,11 @@ pub enum OwnedList {
     /// List of ByteArrays.
     ByteArray(Vec<Vec<i8>>),
     /// List of Strings.
-    String(Vec<JavaString>),
+    String(Vec<SmallJavaString>),
     /// List of Lists.
     List(Vec<OwnedList>),
     /// List of Compounds.
-    Compound(Vec<Vec<(JavaString, OwnedTag)>>),
+    Compound(Vec<Vec<(SmallJavaString, OwnedTag)>>),
     #[allow(clippy::doc_markdown)]
     /// List of IntArrays.
     IntArray(Vec<Vec<i32>>),
@@ -152,7 +152,7 @@ impl OwnedList {
     /// ]);
     /// ```
     #[inline]
-    pub fn into_heterogeneous(self) -> Vec<Vec<(JavaString, OwnedTag)>> {
+    pub fn into_heterogeneous(self) -> Vec<Vec<(SmallJavaString, OwnedTag)>> {
         match_all!(self, |v| v
             .into_iter()
             .map(Into::into)
@@ -282,7 +282,7 @@ impl OwnedList {
                     for c in v {
                         for (k, v) in c {
                             w.write_all(&[v.tag() as u8])?;
-                            write_mutf8(w, options, k)?;
+                            write_mutf8(w, options, k.as_java_str())?;
                             v.write_untagged(w, options)?;
                         }
                         w.write_all(&[TagType::End as u8])?;
@@ -342,7 +342,7 @@ impl OwnedList {
                 }
                 Self::String(v) => v
                     .iter()
-                    .map(|x| size_of::<i16>() + mutf8_len(x) as u64)
+                    .map(|x| size_of::<i16>() + mutf8_len(x.as_java_str()) as u64)
                     .sum(),
                 Self::List(v) => v.iter().map(Self::serialized_size).sum(),
                 Self::Compound(v) => v
@@ -351,7 +351,9 @@ impl OwnedList {
                         c.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
                             + size_of::<TagType>()
                             + c.iter()
-                                .map(|(k, v)| mutf8_len(k) as u64 + v.serialized_size_untagged())
+                                .map(|(k, v)| {
+                                    mutf8_len(k.as_java_str()) as u64 + v.serialized_size_untagged()
+                                })
                                 .sum::<u64>()
                     })
                     .sum(),
@@ -483,9 +485,9 @@ impl_owned_froms! {
     f32 => Float,
     f64 => Double,
     Vec<i8> => ByteArray,
-    JavaString => String,
+    SmallJavaString => String,
     OwnedList => List,
-    Vec<(JavaString, OwnedTag)> => Compound,
+    Vec<(SmallJavaString, OwnedTag)> => Compound,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
 }
@@ -511,11 +513,11 @@ pub enum BorrowedList<'a> {
     /// List of ByteArrays.
     ByteArray(&'a [Cow<'a, [i8]>]),
     /// List of Strings.
-    String(&'a [Cow<'a, JavaStr>]),
+    String(&'a [Cow<'a, SmallJavaStr>]),
     /// List of Lists.
     List(&'a [CowList<'a>]),
     /// List of Compounds.
-    Compound(&'a [Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]>]),
+    Compound(&'a [Cow<'a, [(Cow<'a, SmallJavaStr>, CowTag<'a>)]>]),
     #[allow(clippy::doc_markdown)]
     /// List of IntArrays.
     IntArray(&'a [Cow<'a, [i32]>]),
@@ -872,8 +874,8 @@ impl_borrowed_froms! {
     f32 => Float,
     f64 => Double,
     Cow<'a, [i8]> => ByteArray,
-    Cow<'a, JavaStr> => String,
-    Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]> => Compound,
+    Cow<'a, SmallJavaStr> => String,
+    Cow<'a, [(Cow<'a, SmallJavaStr>, CowTag<'a>)]> => Compound,
     CowList<'a> => List,
     Cow<'a, [i32]> => IntArray,
     Cow<'a, [i64]> => LongArray,
@@ -900,11 +902,11 @@ pub enum CowList<'a> {
     /// List of ByteArrays.
     ByteArray(Cow<'a, [Cow<'a, [i8]>]>),
     /// List of Strings.
-    String(Cow<'a, [Cow<'a, JavaStr>]>),
+    String(Cow<'a, [Cow<'a, SmallJavaStr>]>),
     /// List of Lists.
     List(Cow<'a, [CowList<'a>]>),
     /// List of Compounds.
-    Compound(Cow<'a, [Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]>]>),
+    Compound(Cow<'a, [Cow<'a, [(Cow<'a, SmallJavaStr>, CowTag<'a>)]>]>),
     #[allow(clippy::doc_markdown)]
     /// List of IntArrays.
     IntArray(Cow<'a, [Cow<'a, [i32]>]>),
@@ -1209,8 +1211,8 @@ impl_cow_froms! {
     f32 => Float,
     f64 => Double,
     Cow<'a, [i8]> => ByteArray,
-    Cow<'a, JavaStr> => String,
-    Cow<'a, [(Cow<'a, JavaStr>, CowTag<'a>)]> => Compound,
+    Cow<'a, SmallJavaStr> => String,
+    Cow<'a, [(Cow<'a, SmallJavaStr>, CowTag<'a>)]> => Compound,
     CowList<'a> => List,
     Cow<'a, [i32]> => IntArray,
     Cow<'a, [i64]> => LongArray,
@@ -1415,7 +1417,7 @@ impl PartialOrd<OwnedList> for BorrowedList<'_> {
                 Some(self.len().cmp(&other.len()).then_with(|| {
                     a.iter()
                         .map(Cow::as_ref)
-                        .cmp(b.iter().map(JavaString::as_java_str))
+                        .cmp(b.iter().map(SmallJavaString::as_java_str))
                 }))
             }
             (Self::List(a), Rhs::List(b)) => Some(
@@ -1498,7 +1500,7 @@ impl PartialOrd<OwnedList> for CowList<'_> {
                 Some(self.len().cmp(&other.len()).then_with(|| {
                     a.iter()
                         .map(Cow::as_ref)
-                        .cmp(b.iter().map(JavaString::as_java_str))
+                        .cmp(b.iter().map(SmallJavaString::as_java_str))
                 }))
             }
             (Self::List(a), Rhs::List(b)) => Some(
@@ -1648,7 +1650,7 @@ mod arbitrary_impl {
 
     use arbitrary::Arbitrary;
     use arbitrary::Unstructured;
-    use java_string::JavaString;
+    use nbt2_java_string::SmallJavaString;
 
     use crate::OwnedList;
     use crate::OwnedTag;
@@ -1683,16 +1685,16 @@ mod arbitrary_impl {
                 Ok(v)
             }
 
-            fn get_java_string(u: &mut Unstructured) -> arbitrary::Result<JavaString> {
+            fn get_java_string(u: &mut Unstructured) -> arbitrary::Result<SmallJavaString> {
                 loop {
-                    let v = Arbitrary::arbitrary(u)?;
-                    if let Ok(s) = JavaString::from_modified_utf8(v) {
+                    let v: Vec<u8> = Arbitrary::arbitrary(u)?;
+                    if let Ok(s) = SmallJavaString::from_modified_utf8(v.into()) {
                         return Ok(s);
                     }
                 }
             }
 
-            fn get_strings(u: &mut Unstructured) -> arbitrary::Result<Vec<JavaString>> {
+            fn get_strings(u: &mut Unstructured) -> arbitrary::Result<Vec<SmallJavaString>> {
                 let mut strings = Vec::new();
 
                 for _ in 0..u.arbitrary_len::<String>()? {
@@ -1704,7 +1706,7 @@ mod arbitrary_impl {
 
             fn get_compound(
                 u: &mut Unstructured,
-            ) -> arbitrary::Result<Vec<(JavaString, OwnedTag)>> {
+            ) -> arbitrary::Result<Vec<(SmallJavaString, OwnedTag)>> {
                 let mut compound = Vec::new();
 
                 for _ in 0..u.arbitrary_len::<(String, OwnedTag)>()? {
@@ -1722,7 +1724,7 @@ mod arbitrary_impl {
 
             fn get_compounds(
                 u: &mut Unstructured,
-            ) -> arbitrary::Result<Vec<Vec<(JavaString, OwnedTag)>>> {
+            ) -> arbitrary::Result<Vec<Vec<(SmallJavaString, OwnedTag)>>> {
                 let mut compounds = Vec::new();
 
                 for _ in 0..u.arbitrary_len::<Vec<(String, OwnedTag)>>()? {

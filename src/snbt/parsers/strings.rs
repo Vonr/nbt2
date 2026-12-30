@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use java_string::{JavaCodePoint, JavaStr, JavaString};
+use nbt2_java_string::{JavaCodePoint, JavaStr, SmallJavaStr, SmallJavaString};
 use winnow::{
     LocatingSlice, Result,
     combinator::{delimited, dispatch, fail, peek, repeat, trace},
@@ -38,15 +38,15 @@ use crate::snbt::SnbtDecodeOptions;
 #[must_use]
 pub fn string_parser<'s>(
     options: SnbtDecodeOptions,
-) -> impl Parser<&'s str, Cow<'s, JavaStr>, ContextError> {
+) -> impl Parser<&'s str, Cow<'s, SmallJavaStr>, ContextError> {
     trace(
         "string",
         dispatch!(peek(any);
             '"' => quoted_string_parser(options),
             '\'' if options.single_quotes => quoted_string_parser(options),
             _ => unquoted_string_parser(options).map(|s| match s {
-                Cow::Borrowed(s) => Cow::Borrowed(JavaStr::from_str(s)),
-                Cow::Owned(s) => Cow::Owned(JavaString::from(s)),
+                Cow::Borrowed(s) => Cow::Borrowed(JavaStr::from_str(s).into()),
+                Cow::Owned(s) => Cow::Owned(SmallJavaString::from(s)),
             }),
         ),
     )
@@ -75,7 +75,7 @@ pub fn string_parser<'s>(
 #[must_use]
 pub fn quoted_string_parser<'s>(
     options: SnbtDecodeOptions,
-) -> impl Parser<&'s str, Cow<'s, JavaStr>, ContextError> {
+) -> impl Parser<&'s str, Cow<'s, SmallJavaStr>, ContextError> {
     trace("quoted string", move |input: &mut &'s str| {
         let quote = one_of(('"', '\''))
             .context(StrContext::Expected(StrContextValue::Description(
@@ -84,7 +84,7 @@ pub fn quoted_string_parser<'s>(
             .parse_next(input)? as u8;
 
         let initial = *input;
-        let mut s = JavaString::new();
+        let mut s = SmallJavaString::new();
         loop {
             let Some(end) = memchr::memchr2(b'\\', quote, input.as_bytes()) else {
                 return fail.parse_next(input);
@@ -106,9 +106,9 @@ pub fn quoted_string_parser<'s>(
                 s.push_java(escaped);
             } else if found == quote {
                 return Ok(match s.is_empty() {
-                    true => Cow::Borrowed(JavaStr::from_str(
-                        &initial[..initial.len() - input.len() - 1],
-                    )),
+                    true => Cow::Borrowed(
+                        JavaStr::from_str(&initial[..initial.len() - input.len() - 1]).into(),
+                    ),
                     false => s.into(),
                 });
             }
@@ -220,7 +220,7 @@ pub(crate) fn char_may_start_unquoted(c: u8) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use java_string::JavaCodePoint;
+    use nbt2_java_string::JavaCodePoint;
     use winnow::Parser;
 
     use crate::snbt::{SnbtDecodeOptions, parsers::strings::escape_sequence_parser};

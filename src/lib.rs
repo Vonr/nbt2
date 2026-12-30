@@ -29,8 +29,8 @@
 //! serde is not currently supported and not considered a priority, but merge requests to
 //! introduce it under a feature flag may be accepted depending on quality.
 
-pub use ::java_string;
-pub use ::winnow;
+pub use nbt2_java_string as java_string;
+pub use winnow;
 
 pub mod list;
 pub mod macros;
@@ -49,7 +49,7 @@ pub use tag::{BorrowedTag, CowTag, OwnedTag, TagType};
 
 /// Prelude containing common types, functions, and traits
 pub mod prelude {
-    pub use ::winnow::Parser as _;
+    pub use winnow::Parser as _;
 
     pub use crate::list::{BorrowedList, CowList, OwnedList};
     pub use crate::macros::owned_tag;

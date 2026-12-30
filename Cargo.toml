@@ -7,12 +7,13 @@ description = "NBT and SNBT library prioritizing vanilla-parity and multi-versio
 readme = "README.md"
 repository = "https://github.com/Vonr/nbt2"
 keywords = ["nbt", "snbt", "minecraft"]
+include = ["src/**/*", "LICENSE", "README.md"]
 
 [dependencies]
 arbitrary = { version = "1", features = ["derive"], optional = true }
 bytemuck = "1"
 fast-float2 = "0.2"
-java_string = "0.1"
+nbt2_java_string = { version = "0.0.1", features = ["small"] }
 memchr = "2"
 ruff_unicode_names2 = "0.0.25"
 winnow = "1"

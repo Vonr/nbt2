@@ -2,7 +2,7 @@
 
 use std::{borrow::Cow, cmp::Ordering, fmt::Display};
 
-use java_string::{JavaStr, JavaString};
+use nbt2_java_string::{JavaStr, SmallJavaStr, SmallJavaString};
 
 use crate::{
     list::{BorrowedList, OwnedList},
@@ -158,11 +158,11 @@ pub enum OwnedTag {
     /// ByteArray tag.
     ByteArray(Vec<i8>),
     /// String tag.
-    String(JavaString),
+    String(SmallJavaString),
     /// List tag.
     List(OwnedList),
     /// Compound tag.
-    Compound(Vec<(JavaString, OwnedTag)>),
+    Compound(Vec<(SmallJavaString, OwnedTag)>),
     #[allow(clippy::doc_markdown)]
     /// IntArray tag.
     IntArray(Vec<i32>),
@@ -203,7 +203,7 @@ impl OwnedTag {
         }
     }
 
-    /// Wraps this tag into a single-element [`Vec<JavaString, OwnedTag>`].
+    /// Wraps this tag into a single-element [`Vec<SmallJavaString, OwnedTag>`].
     ///
     /// # Examples
     /// ```
@@ -215,10 +215,10 @@ impl OwnedTag {
     /// ```
     #[must_use]
     #[inline]
-    pub fn wrap(self) -> Vec<(JavaString, OwnedTag)> {
+    pub fn wrap(self) -> Vec<(SmallJavaString, OwnedTag)> {
         match self {
             Self::Compound(compound) => compound,
-            _ => vec![(JavaString::new(), self)],
+            _ => vec![(SmallJavaString::new(), self)],
         }
     }
 
@@ -331,12 +331,12 @@ impl OwnedTag {
 
                 w.write_all(bytemuck::cast_slice(v))
             }
-            Self::String(v) => write_mutf8(w, options, v),
+            Self::String(v) => write_mutf8(w, options, v.as_java_str()),
             Self::List(v) => v.write(w, options),
             Self::Compound(v) => {
                 for (k, v) in v {
                     w.write_all(&[v.tag() as u8])?;
-                    write_mutf8(w, options, k)?;
+                    write_mutf8(w, options, k.as_java_str())?;
                     v.write_untagged(w, options)?;
                 }
 
@@ -442,13 +442,15 @@ impl OwnedTag {
             Self::Float(_) => size_of::<f32>(),
             Self::Double(_) => size_of::<f64>(),
             Self::ByteArray(v) => size_of::<i32>() + v.len() as u64,
-            Self::String(v) => size_of::<u16>() + mutf8_len(v) as u64,
+            Self::String(v) => size_of::<u16>() + mutf8_len(v.as_java_str()) as u64,
             Self::List(v) => v.serialized_size(),
             Self::Compound(v) => {
                 v.len() as u64 * (size_of::<TagType>() + size_of::<u16>())
                     + size_of::<TagType>()
                     + v.iter()
-                        .map(|(k, v)| mutf8_len(k) as u64 + v.serialized_size_untagged())
+                        .map(|(k, v)| {
+                            mutf8_len(k.as_java_str()) as u64 + v.serialized_size_untagged()
+                        })
                         .sum::<u64>()
             }
             Self::IntArray(v) => size_of::<i32>() + v.len() as u64 * size_of::<i32>(),
@@ -478,11 +480,11 @@ pub enum BorrowedTag<'a> {
     /// ByteArray tag.
     ByteArray(&'a [i8]),
     /// String tag.
-    String(&'a JavaStr),
+    String(&'a SmallJavaStr),
     /// List tag.
     List(BorrowedList<'a>),
     /// Compound tag.
-    Compound(&'a [(Cow<'a, JavaStr>, CowTag<'a>)]),
+    Compound(&'a [(Cow<'a, SmallJavaStr>, CowTag<'a>)]),
     #[allow(clippy::doc_markdown)]
     /// IntArray tag.
     IntArray(&'a [i32]),
@@ -547,7 +549,7 @@ impl BorrowedTag<'_> {
             Self::Float(v) => OwnedTag::Float(*v),
             Self::Double(v) => OwnedTag::Double(*v),
             Self::ByteArray(v) => OwnedTag::ByteArray(v.to_vec()),
-            Self::String(v) => OwnedTag::String((*v).into()),
+            Self::String(v) => OwnedTag::String((*v).to_owned()),
             Self::List(v) => OwnedTag::List(v.to_owned()),
             Self::Compound(v) => v
                 .iter()
@@ -1011,15 +1013,15 @@ impl_owned_froms! {
     f32 => Float,
     f64 => Double,
     Vec<i8> => ByteArray,
-    JavaString => String,
+    SmallJavaString => String,
     OwnedList => List,
     Vec<i32> => IntArray,
     Vec<i64> => LongArray,
 }
 
-impl From<&JavaStr> for OwnedTag {
-    fn from(value: &JavaStr) -> Self {
-        OwnedTag::String(value.into())
+impl From<&SmallJavaStr> for OwnedTag {
+    fn from(value: &SmallJavaStr) -> Self {
+        OwnedTag::String(value.to_owned())
     }
 }
 
@@ -1035,8 +1037,8 @@ impl From<String> for OwnedTag {
     }
 }
 
-impl From<Vec<(JavaString, OwnedTag)>> for OwnedTag {
-    fn from(value: Vec<(JavaString, OwnedTag)>) -> Self {
+impl From<Vec<(SmallJavaString, OwnedTag)>> for OwnedTag {
+    fn from(value: Vec<(SmallJavaString, OwnedTag)>) -> Self {
         Self::Compound(value)
     }
 }
@@ -1067,8 +1069,8 @@ impl_borrowed_froms! {
     f32 => Float,
     f64 => Double,
     &'a [i8] => ByteArray,
-    &'a JavaStr => String,
-    &'a [(Cow<'a, JavaStr>, CowTag<'a>)] => Compound,
+    &'a SmallJavaStr => String,
+    &'a [(Cow<'a, SmallJavaStr>, CowTag<'a>)] => Compound,
     BorrowedList<'a> => List,
     &'a [i32] => IntArray,
     &'a [i64] => LongArray,
@@ -1111,7 +1113,7 @@ impl PartialEq<OwnedTag> for BorrowedTag<'_> {
             (Self::Float(a), Rhs::Float(b)) => a == b,
             (Self::Double(a), Rhs::Double(b)) => a == b,
             (Self::ByteArray(a), Rhs::ByteArray(b)) => a == b,
-            (Self::String(a), Rhs::String(b)) => a == b,
+            (Self::String(a), Rhs::String(b)) => **a == **b,
             (Self::List(a), Rhs::List(b)) => a == b,
             (Self::Compound(a), Rhs::Compound(b)) => {
                 a.len() == b.len()
@@ -1263,7 +1265,7 @@ impl PartialOrd<OwnedTag> for BorrowedTag<'_> {
                         Some(a.len().cmp(&b.len()).then_with(|| {
                             a.iter()
                                 .map(Cow::as_ref)
-                                .cmp(b.iter().map(JavaString::as_java_str))
+                                .cmp(b.iter().map(SmallJavaString::as_java_str))
                         }))
                     }
                     (BorrowedList::List(a), OwnedList::List(b)) => {
@@ -1381,8 +1383,8 @@ impl<'a> PartialOrd<CowTag<'a>> for BorrowedTag<'a> {
     }
 }
 
-impl FromIterator<(JavaString, OwnedTag)> for OwnedTag {
-    fn from_iter<I: IntoIterator<Item = (JavaString, OwnedTag)>>(iter: I) -> Self {
+impl FromIterator<(SmallJavaString, OwnedTag)> for OwnedTag {
+    fn from_iter<I: IntoIterator<Item = (SmallJavaString, OwnedTag)>>(iter: I) -> Self {
         Self::Compound(iter.into_iter().collect())
     }
 }
@@ -1465,7 +1467,7 @@ mod arbitrary_impl {
 
     use arbitrary::Arbitrary;
     use arbitrary::Unstructured;
-    use java_string::JavaString;
+    use nbt2_java_string::SmallJavaString;
 
     use crate::OwnedTag;
 
@@ -1495,10 +1497,10 @@ mod arbitrary_impl {
                 }
             }
 
-            fn get_java_string(u: &mut Unstructured) -> arbitrary::Result<JavaString> {
+            fn get_java_string(u: &mut Unstructured) -> arbitrary::Result<SmallJavaString> {
                 loop {
-                    let v = Arbitrary::arbitrary(u)?;
-                    if let Ok(s) = JavaString::from_modified_utf8(v) {
+                    let v: Vec<u8> = Arbitrary::arbitrary(u)?;
+                    if let Ok(s) = SmallJavaString::from_modified_utf8(v.into()) {
                         return Ok(s);
                     }
                 }
@@ -1506,7 +1508,7 @@ mod arbitrary_impl {
 
             fn get_compound(
                 u: &mut Unstructured,
-            ) -> arbitrary::Result<Vec<(JavaString, OwnedTag)>> {
+            ) -> arbitrary::Result<Vec<(SmallJavaString, OwnedTag)>> {
                 let mut compound = Vec::new();
 
                 for _ in 0..u.arbitrary_len::<(String, OwnedTag)>()? {
@@ -1546,7 +1548,7 @@ mod arbitrary_impl {
 }
 
 // TODO: replace with better function
-pub(crate) fn mutf8_len(s: &JavaStr) -> usize {
+pub(crate) fn mutf8_len(s: &SmallJavaStr) -> usize {
     let mut bytes = s.as_bytes();
     let mut len = s.len();
 
@@ -1571,7 +1573,7 @@ pub(crate) fn mutf8_len(s: &JavaStr) -> usize {
     len
 }
 
-// TODO: use a future `write_modified_utf8(&mut io::Write)`
+// TODO: figure out how to efficiently write length before data because mutf8_len is slow
 pub(crate) fn write_mutf8(
     w: &mut impl std::io::Write,
     options: NbtEncodeOptions,

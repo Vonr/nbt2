@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use java_string::JavaStr;
+use nbt2_java_string::SmallJavaStr;
 use winnow::{
     combinator::trace,
     error::{ContextError, FromExternalError},
@@ -34,13 +34,14 @@ use crate::nbt::{NbtDecodeOptions, parsers::numeric::short_parser};
 #[must_use]
 pub fn string_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], Cow<'s, JavaStr>, ContextError> {
+) -> impl Parser<&'s [u8], Cow<'s, SmallJavaStr>, ContextError> {
     trace("string", move |input: &mut &'s [u8]| {
         let len = short_parser(options)
             .try_map(usize::try_from)
             .parse_next(input)?;
         let elems = take(len).parse_next(input)?;
 
-        JavaStr::from_modified_utf8(elems).map_err(|e| ContextError::from_external_error(input, e))
+        SmallJavaStr::from_modified_utf8(elems)
+            .map_err(|e| ContextError::from_external_error(input, e))
     })
 }

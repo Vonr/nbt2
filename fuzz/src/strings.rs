@@ -2,7 +2,7 @@ use honggfuzz::{
     arbitrary::{Arbitrary, Unstructured},
     fuzz,
 };
-use nbt2::{java_string::JavaString, prelude::*};
+use nbt2::{java_string::SmallJavaString, prelude::*};
 
 fn main() {
     loop {
@@ -17,7 +17,7 @@ fn main() {
                 return;
             }
 
-            let Ok(mut s) = JavaString::from_modified_utf8(s) else {
+            let Ok(mut s) = SmallJavaString::from_modified_utf8(s.into()) else {
                 return;
             };
 

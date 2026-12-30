@@ -2,7 +2,7 @@
 
 use std::fmt::{Display, Formatter, Write};
 
-use java_string::JavaStr;
+use nbt2_java_string::{JavaStr, SmallJavaStr};
 
 use crate::{
     BorrowedTag, OwnedTag,
@@ -50,7 +50,7 @@ trait WriteExt: Sized {
         in_list: bool,
     ) -> std::fmt::Result
     where
-        K: AsRef<JavaStr> + 'a,
+        K: AsRef<SmallJavaStr> + 'a,
         &'a V: SnbtDisplayable + 'a,
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
@@ -98,7 +98,7 @@ impl WriteExt for &mut Formatter<'_> {
         in_list: bool,
     ) -> std::fmt::Result
     where
-        K: AsRef<JavaStr> + 'a,
+        K: AsRef<SmallJavaStr> + 'a,
         &'a V: SnbtDisplayable + 'a,
         I: IntoIterator<Item = &'a (K, V)>,
         I::IntoIter: ExactSizeIterator,
@@ -119,16 +119,17 @@ impl WriteExt for &mut Formatter<'_> {
             Some((k, v)) => {
                 self.write_char('{')?;
 
-                let inner = |f: &mut Formatter<'_>, k: &'a JavaStr, v: &'a V| -> std::fmt::Result {
-                    f.write_snbt_str(options, k)?;
-                    match f.alternate() {
-                        true => f.write_str(": "),
-                        false => f.write_char(':'),
-                    }?;
-                    v.display(options).fmt(f)?;
+                let inner =
+                    |f: &mut Formatter<'_>, k: &'a SmallJavaStr, v: &'a V| -> std::fmt::Result {
+                        f.write_snbt_str(options, k)?;
+                        match f.alternate() {
+                            true => f.write_str(": "),
+                            false => f.write_char(':'),
+                        }?;
+                        v.display(options).fmt(f)?;
 
-                    Ok(())
-                };
+                        Ok(())
+                    };
 
                 inner(self, k.as_ref(), v)?;
                 for (k, v) in iter {

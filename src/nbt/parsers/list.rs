@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use java_string::JavaStr;
+use nbt2_java_string::JavaStr;
 use winnow::{
     combinator::{fail, trace},
     error::ContextError,

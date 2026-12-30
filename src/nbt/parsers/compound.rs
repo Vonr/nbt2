@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 
-use java_string::JavaStr;
+use nbt2_java_string::SmallJavaStr;
 use winnow::{
     combinator::{fail, trace},
     error::ContextError,
@@ -71,7 +71,7 @@ use crate::{
 #[must_use]
 pub fn compound_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], Vec<(Cow<'s, JavaStr>, CowTag<'s>)>, ContextError> {
+) -> impl Parser<&'s [u8], Vec<(Cow<'s, SmallJavaStr>, CowTag<'s>)>, ContextError> {
     trace("compound", move |input: &mut &'s [u8]| {
         let mut contents = Vec::new();
 
@@ -127,7 +127,7 @@ pub fn compound_parser<'s>(
                     .map(CowTag::from)
                     .parse_next(input),
                 TagType::Compound => compound::compound_parser(options)
-                    .map(|a| a.into_iter().map(|(k, v)| (k.into(), v.into_owned())))
+                    .map(|a| a.into_iter().map(|(k, v)| (k.into_owned(), v.into_owned())))
                     .map(OwnedTag::from_iter)
                     .map(CowTag::Owned)
                     .parse_next(input),
@@ -210,7 +210,14 @@ pub fn compound_parser<'s>(
 #[must_use]
 pub fn root_compound_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], (Cow<'s, JavaStr>, Vec<(Cow<'s, JavaStr>, CowTag<'s>)>), ContextError> {
+) -> impl Parser<
+    &'s [u8],
+    (
+        Cow<'s, SmallJavaStr>,
+        Vec<(Cow<'s, SmallJavaStr>, CowTag<'s>)>,
+    ),
+    ContextError,
+> {
     trace("root compound", move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         let key = string_parser(options).parse_next(input)?;
@@ -269,7 +276,7 @@ pub fn root_compound_parser<'s>(
 #[must_use]
 pub fn unnamed_compound_parser<'s>(
     options: NbtDecodeOptions,
-) -> impl Parser<&'s [u8], Vec<(Cow<'s, JavaStr>, CowTag<'s>)>, ContextError> {
+) -> impl Parser<&'s [u8], Vec<(Cow<'s, SmallJavaStr>, CowTag<'s>)>, ContextError> {
     trace("unnamed compound", move |input: &mut &'s [u8]| {
         TagType::Compound.parse_next(input)?;
         compound_parser(options).parse_next(input)
