@@ -1,5 +1,5 @@
 use gungraun::{Dhat, prelude::*};
-use nbt2::{nbt::parsers::root_compound_parser, prelude::*};
+use nbt2::{nbt::parsers::root_tag_parser, prelude::*};
 use std::hint::black_box;
 
 fn read_str(path: &str) -> String {
@@ -29,17 +29,8 @@ fn read_nbt(path: &str) -> OwnedTag {
 fn read_root(path: &str) -> OwnedTag {
     let data = read_bytes(path);
     let options = NbtDecodeOptions::JAVA_1_21_5;
-    root_compound_parser(options)
-        .map(|(k, v)| {
-            OwnedTag::Compound(vec![(
-                k.into(),
-                OwnedTag::Compound(
-                    v.into_iter()
-                        .map(|(k, v)| (k.into(), v.into_owned()))
-                        .collect(),
-                ),
-            )])
-        })
+    root_tag_parser(options)
+        .map(|(k, v)| OwnedTag::Compound(vec![(k.into(), v.into_owned())]))
         .parse(&data)
         .expect("snbt to be well formed")
 }
@@ -73,14 +64,14 @@ fn snbt_write_alt(value: OwnedTag) -> String {
 #[library_benchmark]
 #[bench::complex(args = ("../tests/data/complex.dat"), setup = read_bytes)]
 fn nbt_read_untrusted(value: Vec<u8>) {
-    let _ = black_box(root_compound_parser(NbtDecodeOptions::JAVA_1_21_5).parse(black_box(&value)));
+    let _ = black_box(root_tag_parser(NbtDecodeOptions::JAVA_1_21_5).parse(black_box(&value)));
 }
 
 #[library_benchmark]
 #[bench::complex(args = ("../tests/data/complex.dat"), setup = read_bytes)]
 fn nbt_read_trusted(value: Vec<u8>) {
     let _ = black_box(
-        root_compound_parser(NbtDecodeOptions::JAVA_1_21_5.with_preallocation_max(usize::MAX))
+        root_tag_parser(NbtDecodeOptions::JAVA_1_21_5.with_preallocation_max(usize::MAX))
             .parse(black_box(&value)),
     );
 }

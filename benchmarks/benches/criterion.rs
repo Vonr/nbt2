@@ -1,5 +1,5 @@
 use criterion::{BatchSize, Criterion, Throughput, criterion_group, criterion_main};
-use nbt2::prelude::*;
+use nbt2::{nbt::parsers::root_tag_parser, prelude::*};
 use std::hint::black_box;
 
 fn bench_snbt_read(criterion: &mut Criterion, file_name: &str, s: &str) {
@@ -58,7 +58,7 @@ fn bench_nbt_read(criterion: &mut Criterion, file_name: &str, s: &[u8]) {
         b.iter_batched_ref(
             || s,
             |s| {
-                nbt2::nbt::parsers::compound::root_compound_parser(NbtDecodeOptions::JAVA_1_21_5)
+                root_tag_parser(NbtDecodeOptions::JAVA_1_21_5)
                     .parse(black_box(s))
                     .expect("Failed to parse NBT")
             },
@@ -75,11 +75,9 @@ fn bench_nbt_read(criterion: &mut Criterion, file_name: &str, s: &[u8]) {
         b.iter_batched_ref(
             || s,
             |s| {
-                nbt2::nbt::parsers::compound::root_compound_parser(
-                    NbtDecodeOptions::JAVA_1_21_5.with_preallocation_max(usize::MAX),
-                )
-                .parse(black_box(s))
-                .expect("Failed to parse NBT")
+                root_tag_parser(NbtDecodeOptions::JAVA_1_21_5.with_preallocation_max(usize::MAX))
+                    .parse(black_box(s))
+                    .expect("Failed to parse NBT")
             },
             BatchSize::SmallInput,
         )
@@ -102,12 +100,8 @@ fn bench_nbt_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
 fn nbt_benches(criterion: &mut Criterion) {
     let complex = std::fs::read("../tests/data/complex.dat").expect("file to exist");
     bench_nbt_read(criterion, "complex", &complex);
-    let complex = nbt2::nbt::parsers::compound::root_compound_parser(NbtDecodeOptions::JAVA_1_21_5)
-        .map(|(_, v)| {
-            v.into_iter()
-                .map(|(k, v)| (k.into(), v.into_owned()))
-                .collect()
-        })
+    let complex = root_tag_parser(NbtDecodeOptions::JAVA_1_21_5)
+        .map(|(_, v)| v.into_owned())
         .parse(&complex)
         .expect("snbt to be well formed");
     bench_nbt_write(criterion, "complex", &complex);
