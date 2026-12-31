@@ -55,6 +55,10 @@ pub use strings::{quoted_string_parser, string_parser, unquoted_string_parser};
 /// assert_eq!(parser.parse("5f"), Ok(OwnedTag::Float(5_f32)));
 /// assert_eq!(parser.parse("6d"), Ok(OwnedTag::Double(6_f64)));
 ///
+/// assert_eq!(parser.parse("[B; 1, 2, 3]"), Ok(OwnedTag::ByteArray(vec![1, 2, 3])));
+/// assert_eq!(parser.parse("[I; 10, 20, 30]"), Ok(OwnedTag::IntArray(vec![10, 20, 30])));
+/// assert_eq!(parser.parse("[L; 100, 200, 300]"), Ok(OwnedTag::LongArray(vec![100, 200, 300])));
+///
 /// assert_eq!(parser.parse("false"), Ok(OwnedTag::Byte(0)));
 /// assert_eq!(parser.parse("true"), Ok(OwnedTag::Byte(1)));
 /// assert_eq!(parser.parse("truee"), Ok(OwnedTag::String("truee".into())));
