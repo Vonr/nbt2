@@ -1,6 +1,12 @@
 use criterion::{BatchSize, Criterion, Throughput, criterion_group, criterion_main};
+#[cfg(feature = "mimalloc")]
+use mimalloc::MiMalloc;
 use nbt2::{nbt::parsers::root_tag_parser, prelude::*};
 use std::hint::black_box;
+
+#[cfg_attr(feature = "mimalloc", global_allocator)]
+#[cfg(feature = "mimalloc")]
+static GLOBAL: MiMalloc = MiMalloc;
 
 fn bench_snbt_read(criterion: &mut Criterion, file_name: &str, s: &str) {
     let mut group = criterion.benchmark_group("snbt_read");
