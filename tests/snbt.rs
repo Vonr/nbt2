@@ -58,6 +58,14 @@ fn ban() {
 }
 
 #[test]
+fn escaped_strings() {
+    let input = include_str!("./data/escaped_strings.snbt");
+    let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
+
+    parser.parse(input).expect("parse to succeed");
+}
+
+#[test]
 fn weird_numbers() {
     let mut parser = snbt_parser(SnbtDecodeOptions::JAVA_1_21_5);
 
