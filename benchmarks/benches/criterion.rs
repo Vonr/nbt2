@@ -2,7 +2,7 @@ use criterion::{BatchSize, Criterion, Throughput, criterion_group, criterion_mai
 #[cfg(feature = "mimalloc")]
 use mimalloc::MiMalloc;
 use nbt2::{nbt::parsers::root_tag_parser, prelude::*};
-use std::hint::black_box;
+use std::{fmt::Write, hint::black_box};
 
 #[cfg_attr(feature = "mimalloc", global_allocator)]
 #[cfg(feature = "mimalloc")]
@@ -31,15 +31,17 @@ fn bench_snbt_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
         format!("{}", s.display(SnbtEncodeOptions::JAVA_1_21_5)).len() as u64,
     ));
 
-    group.bench_function(file_name, |b| {
+    let mut buf = s.display(SnbtEncodeOptions::JAVA_1_21_5).to_string();
+
+    group.bench_function(file_name, move |b| {
         b.iter_batched_ref(
             || s,
             |s| {
-                black_box(
-                    black_box(s)
-                        .display(SnbtEncodeOptions::JAVA_1_21_5)
-                        .to_string(),
-                )
+                buf.clear();
+                buf.write_fmt(format_args!(
+                    "{}",
+                    black_box(black_box(s).display(SnbtEncodeOptions::JAVA_1_21_5))
+                ))
             },
             BatchSize::SmallInput,
         )
@@ -92,12 +94,18 @@ fn bench_nbt_read(criterion: &mut Criterion, file_name: &str, s: &[u8]) {
 
 fn bench_nbt_write(criterion: &mut Criterion, file_name: &str, s: &OwnedTag) {
     let mut group = criterion.benchmark_group("nbt_write");
-    group.throughput(Throughput::Bytes(s.serialized_size()));
+    let len = s.serialized_size();
+    group.throughput(Throughput::Bytes(len));
 
-    group.bench_function(file_name, |b| {
+    let mut buf = Vec::with_capacity(len as usize);
+
+    group.bench_function(file_name, move |b| {
         b.iter_batched_ref(
-            || (s, Vec::with_capacity(s.serialized_size() as usize)),
-            |(s, v)| black_box(black_box(s).write(v, NbtEncodeOptions::JAVA_1_21_5)),
+            || s,
+            |s| {
+                buf.clear();
+                black_box(black_box(s).write(&mut buf, NbtEncodeOptions::JAVA_1_21_5))
+            },
             BatchSize::SmallInput,
         )
     });
