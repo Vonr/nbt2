@@ -138,7 +138,7 @@ where
 }
 
 /// Owned NBT tag
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Debug)]
 pub enum OwnedTag {
     /// End tag.
     End,
@@ -460,7 +460,7 @@ impl OwnedTag {
 }
 
 /// Borrowed NBT tag
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub enum BorrowedTag<'a> {
     /// End tag.
     End,
@@ -1100,29 +1100,86 @@ impl<'a> From<&'a str> for CowTag<'a> {
     }
 }
 
+impl PartialEq for OwnedTag {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Byte(l), Self::Byte(r)) => l == r,
+            (Self::Short(l), Self::Short(r)) => l == r,
+            (Self::Int(l), Self::Int(r)) => l == r,
+            (Self::Long(l), Self::Long(r)) => l == r,
+            (Self::Float(l), Self::Float(r)) => l == r,
+            (Self::Double(l), Self::Double(r)) => l == r,
+            (Self::ByteArray(l), Self::ByteArray(r)) => l == r,
+            (Self::String(l), Self::String(r)) => l == r,
+            (Self::List(l), Self::List(r)) => l == r,
+            (Self::Compound(l), Self::Compound(r)) => {
+                l.len() == r.len()
+                    && (l.len() <= 8
+                        || l.iter().map(|e| e.0.len()).sum::<usize>()
+                            == r.iter().map(|e| e.0.len()).sum::<usize>())
+                    && l.iter()
+                        .all(|(lk, lv)| r.iter().any(|(rk, rv)| lk == rk && lv == rv))
+            }
+            (Self::IntArray(l), Self::IntArray(r)) => l == r,
+            (Self::LongArray(l), Self::LongArray(r)) => l == r,
+            _ => core::mem::discriminant(self) == core::mem::discriminant(other),
+        }
+    }
+}
+
+impl PartialEq for BorrowedTag<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::End, Self::End) => true,
+            (Self::Byte(l), Self::Byte(r)) => l == r,
+            (Self::Short(l), Self::Short(r)) => l == r,
+            (Self::Int(l), Self::Int(r)) => l == r,
+            (Self::Long(l), Self::Long(r)) => l == r,
+            (Self::Float(l), Self::Float(r)) => l == r,
+            (Self::Double(l), Self::Double(r)) => l == r,
+            (Self::ByteArray(l), Self::ByteArray(r)) => l == r,
+            (Self::String(l), Self::String(r)) => l == r,
+            (Self::List(l), Self::List(r)) => l == r,
+            (Self::Compound(l), Self::Compound(r)) => {
+                l.len() == r.len()
+                    && (l.len() <= 8
+                        || l.iter().map(|e| e.0.len()).sum::<usize>()
+                            == r.iter().map(|e| e.0.len()).sum::<usize>())
+                    && l.iter()
+                        .all(|(lk, lv)| r.iter().any(|(rk, rv)| lk == rk && lv == rv))
+            }
+            (Self::IntArray(l), Self::IntArray(r)) => l == r,
+            (Self::LongArray(l), Self::LongArray(r)) => l == r,
+            _ => core::mem::discriminant(self) == core::mem::discriminant(other),
+        }
+    }
+}
+
 impl PartialEq<OwnedTag> for BorrowedTag<'_> {
     fn eq(&self, other: &OwnedTag) -> bool {
         use OwnedTag as Rhs;
 
         match (self, other) {
             (Self::End, Rhs::End) => true,
-            (Self::Byte(a), Rhs::Byte(b)) => a == b,
-            (Self::Short(a), Rhs::Short(b)) => a == b,
-            (Self::Int(a), Rhs::Int(b)) => a == b,
-            (Self::Long(a), Rhs::Long(b)) => a == b,
-            (Self::Float(a), Rhs::Float(b)) => a == b,
-            (Self::Double(a), Rhs::Double(b)) => a == b,
-            (Self::ByteArray(a), Rhs::ByteArray(b)) => a == b,
-            (Self::String(a), Rhs::String(b)) => **a == **b,
-            (Self::List(a), Rhs::List(b)) => a == b,
-            (Self::Compound(a), Rhs::Compound(b)) => {
-                a.len() == b.len()
-                    && a.iter()
-                        .zip(b.iter())
-                        .all(|((ak, av), (bk, bv))| **ak == **bk && av == bv)
+            (Self::Byte(l), Rhs::Byte(r)) => l == r,
+            (Self::Short(l), Rhs::Short(r)) => l == r,
+            (Self::Int(l), Rhs::Int(r)) => l == r,
+            (Self::Long(l), Rhs::Long(r)) => l == r,
+            (Self::Float(l), Rhs::Float(r)) => l == r,
+            (Self::Double(l), Rhs::Double(r)) => l == r,
+            (Self::ByteArray(l), Rhs::ByteArray(r)) => l == r,
+            (Self::String(l), Rhs::String(r)) => **l == **r,
+            (Self::List(l), Rhs::List(r)) => l == r,
+            (Self::Compound(l), Rhs::Compound(r)) => {
+                l.len() == r.len()
+                    && (l.len() <= 8
+                        || l.iter().map(|e| e.0.len()).sum::<usize>()
+                            == r.iter().map(|e| e.0.len()).sum::<usize>())
+                    && l.iter()
+                        .all(|(lk, lv)| r.iter().any(|(rk, rv)| lk == rk && lv == rv))
             }
-            (Self::IntArray(a), Rhs::IntArray(b)) => a == b,
-            (Self::LongArray(a), Rhs::LongArray(b)) => a == b,
+            (Self::IntArray(l), Rhs::IntArray(r)) => l == r,
+            (Self::LongArray(l), Rhs::LongArray(r)) => l == r,
             _ => false,
         }
     }
