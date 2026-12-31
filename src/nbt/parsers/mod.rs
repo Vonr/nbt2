@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use nbt2_java_string::SmallJavaStr;
 use winnow::{
-    combinator::{fail, trace},
+    combinator::{fail, opt, trace},
     error::{ContextError, StrContext},
     prelude::*,
     token::{any, take},
@@ -342,6 +342,119 @@ pub fn root_tag_parser<'s>(
             .try_map(|b| TagType::try_from_options(b, options))
             .parse_next(input)?;
         let key = string_parser(options).parse_next(input)?;
+        let values = untagged_nbt_parser(options, tag_type).parse_next(input)?;
+
+        Ok((key, values))
+    })
+}
+
+/// Parses a root or unnamed NBT tag.
+///
+/// # Examples
+///
+/// ```
+/// # use ::nbt2::nbt::parsers::any_tag_parser;
+/// use ::nbt2::prelude::*;
+///
+/// let mut parser = any_tag_parser(NbtDecodeOptions::JAVA_1_21_5);
+///
+/// // Root Compound
+/// let (name, result) = parser.parse(&[
+///     TagType::Compound as u8, // Header
+///     0, 0, // Root name length, big endian
+///     // Root name (empty)
+///
+///     TagType::Byte as u8, // Value Type
+///     0, 4, // Key length, unsigned, big endian
+///     b'b', b'y', b't', b'e', // Key
+///     10, // Value
+///
+///     TagType::Int as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'i', b'n', b't', // Key
+///     0, 0, 0, 20, // Value, big endian
+///
+///     TagType::ByteArray as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'b', b'a', b'r', // Key
+///     0, 0, 0, 4, // Byte array length
+///     1, 2, 3, 4, // Byte array elements
+///
+///     TagType::End as u8, // Terminator
+/// ]).unwrap();
+///
+/// assert!(name.is_some_and(|name| name.is_empty()));
+///
+/// let CowTag::Owned(OwnedTag::Compound(result)) = result else {
+///     unreachable!();
+/// };
+///
+/// let mut iter = result.into_iter();
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(&*k == "byte");
+/// assert!(v == OwnedTag::Byte(10_i8));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(&*k == "int");
+/// assert!(v == OwnedTag::Int(20_i32));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(&*k == "bar");
+/// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
+///
+/// // Unnamed Compound
+/// let (name, result) = parser.parse(&[
+///     TagType::Compound as u8, // Header
+///
+///     TagType::Byte as u8, // Value Type
+///     0, 4, // Key length, unsigned, big endian
+///     b'b', b'y', b't', b'e', // Key
+///     10, // Value
+///
+///     TagType::Int as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'i', b'n', b't', // Key
+///     0, 0, 0, 20, // Value, big endian
+///
+///     TagType::ByteArray as u8, // Value Type,
+///     0, 3, // Key length, unsigned, big endian
+///     b'b', b'a', b'r', // Key
+///     0, 0, 0, 4, // Byte array length
+///     1, 2, 3, 4, // Byte array elements
+///
+///     TagType::End as u8, // Terminator
+/// ]).unwrap();
+///
+/// assert!(name.is_none());
+///
+/// let CowTag::Owned(OwnedTag::Compound(result)) = result else {
+///     unreachable!();
+/// };
+///
+/// let mut iter = result.into_iter();
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(&*k == "byte");
+/// assert!(v == OwnedTag::Byte(10_i8));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(&*k == "int");
+/// assert!(v == OwnedTag::Int(20_i32));
+///
+/// let (k, v) = iter.next().unwrap();
+/// assert!(&*k == "bar");
+/// assert!(v == BorrowedTag::ByteArray(&[1_i8, 2, 3, 4]));
+/// ```
+#[must_use]
+pub fn any_tag_parser<'s>(
+    options: NbtDecodeOptions,
+) -> impl Parser<&'s [u8], (Option<Cow<'s, SmallJavaStr>>, CowTag<'s>), ContextError> {
+    trace("root tag", move |input: &mut &'s [u8]| {
+        let tag_type = any
+            .try_map(|b| TagType::try_from_options(b, options))
+            .parse_next(input)?;
+        let key = opt(string_parser(options)).parse_next(input)?;
         let values = untagged_nbt_parser(options, tag_type).parse_next(input)?;
 
         Ok((key, values))
