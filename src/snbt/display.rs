@@ -77,7 +77,6 @@ impl WriteExt for &mut Formatter<'_> {
         }
     }
 
-    #[inline]
     fn write_iter<E: Display>(self, value: impl IntoIterator<Item = E>) -> std::fmt::Result {
         let mut iter = value.into_iter();
         if let Some(first) = iter.next() {
@@ -174,15 +173,7 @@ impl WriteExt for &mut Formatter<'_> {
                 Some('"')
             };
 
-            let quote = |f: &mut Formatter<'_>| {
-                if let Some(c) = quote_char {
-                    f.write_char(c)
-                } else {
-                    Ok(())
-                }
-            };
-
-            quote(self)?;
+            quote_char.map_or(Ok(()), |c| self.write_char(c))?;
 
             while let Some(c) = s.chars().next() {
                 match c.len_utf8() {
@@ -200,7 +191,7 @@ impl WriteExt for &mut Formatter<'_> {
                                         && (!extended_escape || (b' '..=b'~').contains(&c))
                                 })
                                 .count();
-                            self.write_str(s[..len].as_str().unwrap())?;
+                            self.write_str(s[..len].as_str().map_err(|_| std::fmt::Error)?)?;
                             s = &s[len..];
                         } else {
                             self.write_str("\\x")?;
@@ -241,7 +232,7 @@ impl WriteExt for &mut Formatter<'_> {
                 }
             }
 
-            quote(self)?;
+            quote_char.map_or(Ok(()), |c| self.write_char(c))?;
         }
 
         Ok(())
