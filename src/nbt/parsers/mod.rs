@@ -22,7 +22,7 @@ pub mod string;
 pub(crate) use arrays::short_array_parser;
 
 pub use arrays::{byte_array_parser, int_array_parser, long_array_parser};
-pub use compound::compound_parser;
+pub use compound::{compound_parser, root_compound_parser, unnamed_compound_parser};
 pub use list::list_parser;
 pub use numeric::{
     byte_parser, double_parser, float_parser, int_parser, long_parser, short_parser,
